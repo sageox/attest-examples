@@ -111,7 +111,12 @@ const lastTestFile = (dir) => join(dir, ".attest", "last-test.json");
 function lastRuns(dir) {
   const file = lastTestFile(dir);
   if (!existsSync(file)) return [];
-  const runs = JSON.parse(readFileSync(file, "utf8")).runs;
+  let runs;
+  try {
+    runs = JSON.parse(readFileSync(file, "utf8")).runs;
+  } catch {
+    // A suite killed while writing leaves truncated JSON; fall through.
+  }
   // Each ID becomes a directory name under .attest/publications.
   if (!Array.isArray(runs) || runs.some((id) => !/^run_[A-Za-z0-9_-]+$/.test(String(id))))
     throw new Failure(`${file} must be {"runs": ["run_…", …]}`);
@@ -173,16 +178,22 @@ function all(entry, dir, args) {
   // A file left by an earlier invocation would republish old runs if this
   // `test` died before writing its own.
   rmSync(lastTestFile(dir), { force: true });
-  let code = attempt(() => runScript(dir, "up").code);
-  if (code === 0) {
-    code = attempt(() => runScript(dir, "test", args).code);
-    // Publish on a failing suite too: a red report is a valid report. Only a
-    // suite that finished no run has nothing to publish.
-    const published = attempt(() => (lastRuns(dir).length > 0 ? publish(entry, dir) : 0));
-    code ||= published;
+  let code = 1;
+  try {
+    code = attempt(() => runScript(dir, "up").code);
+    if (code === 0) {
+      code = attempt(() => runScript(dir, "test", args).code);
+      // Publish on a failing suite too: a red report is a valid report. Only a
+      // suite that finished no run has nothing to publish.
+      const published = attempt(() => (lastRuns(dir).length > 0 ? publish(entry, dir) : 0));
+      code ||= published;
+    }
+  } finally {
+    // In `finally` so that an unexpected error cannot leave the fixture up.
+    const down = attempt(() => runScript(dir, "down").code);
+    code ||= down;
   }
-  const down = attempt(() => runScript(dir, "down").code);
-  return code || down;
+  return code;
 }
 
 export function main(argv) {

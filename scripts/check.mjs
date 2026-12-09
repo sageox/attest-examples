@@ -33,7 +33,10 @@ export function validate(value, schema, path = "examples.json") {
       const childPath = `${path}.${key}`;
       if (schema.propertyNames?.pattern && !new RegExp(schema.propertyNames.pattern).test(key))
         errors.push(`${childPath}: name does not match ${schema.propertyNames.pattern}`);
-      const childSchema = schema.properties?.[key] ?? schema.additionalProperties;
+      // hasOwn, so a key such as "constructor" cannot pick up an inherited value.
+      const childSchema = Object.hasOwn(schema.properties ?? {}, key)
+        ? schema.properties[key]
+        : schema.additionalProperties;
       if (childSchema === false) errors.push(`${childPath}: unknown key`);
       else if (childSchema && childSchema !== true)
         errors.push(...validate(child, childSchema, childPath));

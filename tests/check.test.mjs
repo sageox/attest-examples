@@ -50,6 +50,11 @@ test("entries that do not match the schema are reported", () => {
   ]);
 });
 
+test("an entry key named like an Object.prototype member is still unknown", () => {
+  const { root } = makeRoot({ mapping: { demo: { ...ENTRY, constructor: "x" } } });
+  assert.deepEqual(checkMapping(root), ["examples.json.demo.constructor: unknown key"]);
+});
+
 test("a stale README table is reported, and --write regenerates it", () => {
   const { root } = makeRoot();
   const readme = join(root, "README.md");

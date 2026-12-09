@@ -23,7 +23,7 @@ export const ENTRY = {
 };
 
 // Stands in for all five package scripts. `behavior.json` sets, per script,
-// the exit code, the run IDs `test` records and whether stdout gets lines.
+// the exit code and the run IDs `test` records (or a cut-off record).
 const FIXTURE = `
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -31,6 +31,10 @@ const [script, ...args] = process.argv.slice(2);
 appendFileSync(process.env.CALL_LOG, JSON.stringify({ tool: "script", script, args }) + "\\n");
 const behavior = existsSync("behavior.json") ? JSON.parse(readFileSync("behavior.json", "utf8")) : {};
 const mine = behavior[script] ?? {};
+if (script === "test" && mine.truncated) {
+  mkdirSync(".attest", { recursive: true });
+  writeFileSync(".attest/last-test.json", '{"runs": ["run_');
+}
 if (script === "test" && mine.runs) {
   mkdirSync(".attest", { recursive: true });
   writeFileSync(".attest/last-test.json", JSON.stringify({ runs: mine.runs }));

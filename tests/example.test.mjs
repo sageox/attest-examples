@@ -89,6 +89,14 @@ test("all does not publish when no run finished, and ignores an earlier run", ()
   assert.equal(existsSync(stale), false);
 });
 
+test("all runs down and fails when test leaves a cut-off run record", () => {
+  const fixture = makeRoot({ behavior: { test: { truncated: true } } });
+  const result = runExample(fixture, ["demo", "all"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /last-test\.json must be/);
+  assert.deepEqual(order(fixture), ["up", "test", "down"]);
+});
+
 test("all still runs down when publish is refused", () => {
   const fixture = makeRoot({ behavior: { test: { runs: ["run_a"] } } });
   const result = runExample(fixture, ["demo", "all"], { FAKE_OX_HAS_REPO: "0" });
