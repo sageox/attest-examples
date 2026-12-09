@@ -49,6 +49,7 @@ The full suite needs roughly 10 CPUs and 48 GiB for Docker and takes about 2 hou
 From the repository root, with the example runner:
 
 ```bash
+./example homeassistant install  # npm ci from public npm
 ./example homeassistant up       # 7 Home Assistant containers and the sidecars
 ./example homeassistant check    # type check and attest compile --strict; needs nothing running
 ./example homeassistant test     # compile, then run every scenario (three passes)
