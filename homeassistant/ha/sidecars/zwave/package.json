@@ -1,0 +1,16 @@
+{
+  "name": "ha-attest-zwave-mock",
+  "private": true,
+  "type": "module",
+  "description": "Mock Z-Wave networks for the Home Assistant BDD suite: zwave-js mock controllers and nodes behind Z-Wave JS Server.",
+  "dependencies": {
+    "@zwave-js/core": "15.32.0",
+    "@zwave-js/serial": "15.32.0",
+    "@zwave-js/server": "3.11.0",
+    "@zwave-js/testing": "15.32.0",
+    "zwave-js": "15.32.1"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.0"
+  }
+}

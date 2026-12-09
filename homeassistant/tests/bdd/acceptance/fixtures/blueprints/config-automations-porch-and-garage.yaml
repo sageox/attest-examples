@@ -1,0 +1,22 @@
+# Served to Home Assistant by ha/blueprint-server.py, and saved over
+# automations.yaml by the Downloader integration (drivers/web/config-access.ts):
+# two hand-written automations, neither using secrets.yaml. Synthetic test data.
+- id: bdd_porch_light_at_dusk
+  alias: Porch light at dusk
+  triggers:
+    - trigger: sun
+      event: sunset
+  actions:
+    - action: light.turn_on
+      target:
+        entity_id: light.ceiling_lights
+- id: bdd_garage_code_reminder
+  alias: Garage code reminder
+  triggers:
+    - trigger: time
+      at: "21:00:00"
+  actions:
+    - action: persistent_notification.create
+      data:
+        title: Garage
+        message: "Check the garage code"

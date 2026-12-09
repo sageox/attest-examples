@@ -1,0 +1,9 @@
+# Served to Home Assistant by ha/blueprint-server.py, and saved over
+# configuration.yaml by the Downloader integration (drivers/web/config-access.ts)
+# on a newly set-up instance: ha/config/fresh/configuration.yaml, unchanged.
+# Synthetic test data. Keep the rest identical to ha/config/fresh/configuration.yaml.
+default_config:
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml

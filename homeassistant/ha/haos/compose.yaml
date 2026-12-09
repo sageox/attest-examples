@@ -1,0 +1,39 @@
+# Sidecars for the Home Assistant OS VM (scripts/haos.sh runs them, with the
+# project name "<HA_PROJECT>-haos" and the port band it sets). They stand in
+# for the outside world HA OS talks to; neither is Home Assistant.
+
+services:
+  # Network storage. Bound to the host's loopback only: the VM reaches it at
+  # 10.0.2.100:445 through QEMU's guestfwd relay, nothing else needs it.
+  nas:
+    build: ./nas
+    restart: "no"
+    ports: ["127.0.0.1:${HAOS_NAS_PORT:?set by scripts/haos.sh}:445"]
+    tmpfs:
+      - /shares/nearlyfull:size=100m,mode=0777
+    volumes:
+      - nas-familynas:/shares/familynas
+    healthcheck:
+      test: ["CMD-SHELL", "netstat -ltn | grep -q ':445 '"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # App repositories and their releases. All interfaces: the VM clones from
+  # it at 10.0.2.2 (QEMU's alias for the host), and a scenario's browser
+  # opens its release page at the host's LAN address.
+  forge:
+    build: ./forge
+    restart: "no"
+    ports: ["0.0.0.0:${HAOS_FORGE_PORT:?set by scripts/haos.sh}:8080"]
+    volumes:
+      - forge-repos:/srv/forge
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  nas-familynas:
+  forge-repos:

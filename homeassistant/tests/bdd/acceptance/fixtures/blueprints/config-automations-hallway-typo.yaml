@@ -1,0 +1,9 @@
+# Served to Home Assistant by ha/blueprint-server.py, and saved over
+# automations.yaml by the Downloader integration (drivers/web/tools.ts): the
+# same automation with a typo a person might make, an unclosed bracket.
+# Synthetic test data, not a blueprint.
+- id: bdd_hallway_light_at_dusk
+  alias: [Hallway light at dusk
+  triggers:
+    - trigger: sun
+      event: sunset

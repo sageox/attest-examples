@@ -1,0 +1,45 @@
+# Served to Home Assistant by ha/blueprint-server.py at
+# http://blueprints:8080/garage-reminder.<tag>.yaml. "Who?" is only asked
+# when "Notify someone?" is yes (an input's `visible:` condition, 2026.11).
+blueprint:
+  name: Garage door reminder
+  description: Reminds you when the garage door has been left open.
+  domain: automation
+  input:
+    garage_door:
+      name: Garage door
+      selector:
+        entity:
+          filter:
+            domain: cover
+    notify_someone:
+      name: Notify someone?
+      default: false
+      selector:
+        boolean: {}
+    who:
+      name: Who?
+      visible:
+        field: notify_someone
+        value: true
+      selector:
+        text: {}
+variables:
+  notify_someone: !input notify_someone
+  who: !input who
+triggers:
+  - trigger: state
+    entity_id: !input garage_door
+    to: "open"
+    for:
+      minutes: 10
+actions:
+  - if:
+      - condition: template
+        value_template: "{{ notify_someone }}"
+    then:
+      - action: persistent_notification.create
+        data:
+          title: Garage door
+          message: "{{ who }}, the garage door has been open for 10 minutes."
+mode: single
