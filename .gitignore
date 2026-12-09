@@ -5,3 +5,9 @@
 node_modules/
 *.qcow2
 *.iso
+
+# Per-example run state and build output
+.attest/
+**/acceptance/compiled/
+.ha/
+.dokploy/

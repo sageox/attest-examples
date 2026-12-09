@@ -1,0 +1,89 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A superseded run's results never matter: cancel it.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege: the workflow only reads the repo. It uses no secrets, so it
+# is safe to run on pull requests from forks.
+permissions:
+  contents: read
+
+env:
+  # The floor the runner and its tests support.
+  NODE_VERSION: 22
+
+jobs:
+  repository:
+    name: runner tests / mapping / README table
+    runs-on: ubuntu-24.04-arm
+    outputs:
+      examples: ${{ steps.examples.outputs.names }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No later step pushes or fetches; don't leave the token in .git/config.
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # The glob keeps `node --test` out of the example directories, whose
+      # suites need their own dependencies.
+      - name: Runner tests
+        run: node --test "tests/*.test.mjs"
+
+      - name: Mapping and README table
+        run: node scripts/check.mjs
+
+      - name: List examples
+        id: examples
+        run: echo "names=$(node -p 'JSON.stringify(Object.keys(require("./examples.json")))')" >> "$GITHUB_OUTPUT"
+
+  example:
+    name: ${{ matrix.example }} / check
+    needs: repository
+    # An empty matrix is a workflow error, so skip the job while no example is
+    # mapped.
+    if: needs.repository.outputs.examples != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        example: ${{ fromJSON(needs.repository.outputs.examples) }}
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # Provides the pnpm version an example pins in `packageManager`; a no-op
+      # for npm examples.
+      - name: Enable Corepack
+        run: corepack enable
+
+      # The name reaches the shell through the environment, never by
+      # interpolation into the script.
+      - name: Install dependencies
+        run: ./example "$EXAMPLE" install
+        env:
+          EXAMPLE: ${{ matrix.example }}
+
+      - name: Static checks
+        run: ./example "$EXAMPLE" check
+        env:
+          EXAMPLE: ${{ matrix.example }}

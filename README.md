@@ -1,7 +1,34 @@
 # Attest examples
 
-This repository is for worked examples of [SageOx Attest](https://github.com/sageox/attest). Each example will include its Gherkin scenarios, the drivers that exercise the application, and instructions for running it.
+Worked examples of [SageOx Attest](https://github.com/sageox/attest): behavior suites written in Gherkin for real open source projects, each with the drivers and fixture needed to run it. Every example publishes its reports to its own SageOx team, so you can read the result before running anything.
 
-The first planned example is Omarchy. Its Linux desktop scenarios and VM setup will live together under `omarchy/`. This initial repository contains the project policies. The Omarchy example is pending.
+<!-- examples:start -->
+_No examples yet._
+<!-- examples:end -->
+
+Examples are independent test suites. They are not affiliated with or endorsed by the projects they test.
+
+## Run an example
+
+You need Node.js 22.15 or later, plus what the example's own README lists for its fixture.
+
+```sh
+./example list                # the examples and where their reports go
+./example <name> install      # install the example's dependencies
+./example <name> check        # static checks, no fixture needed
+./example <name> up           # start the fixture
+./example <name> test         # run the scenarios; extra arguments go to the suite
+./example <name> down         # remove the fixture
+```
+
+`./example <name> all` runs `up`, `test`, `publish` and `down` in one go. It publishes a run with failing scenarios too, and always removes the fixture.
+
+Each directory also runs on its own: copy it out and use its package scripts directly.
+
+## Publish a report
+
+`./example <name> publish` freezes the runs of the last `test` and uploads each one to the team in [`examples.json`](examples.json). Publishing makes the report public. It needs the `ox` CLI with `ox attest publish --repo`, signed in as an admin of the destination team.
+
+## Contributing
 
 See the [contribution guide](CONTRIBUTING.md), [code of conduct](CODE_OF_CONDUCT.md), and [security policy](SECURITY.md). This project uses the [MIT License](LICENSE).
