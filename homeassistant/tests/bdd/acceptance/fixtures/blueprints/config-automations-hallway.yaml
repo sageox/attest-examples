@@ -1,0 +1,14 @@
+# Served to Home Assistant by ha/blueprint-server.py, and saved over
+# automations.yaml by the Downloader integration (drivers/web/tools.ts
+# placeConfigFile): an automation a person added by editing YAML, outside
+# the UI. Synthetic test data, not a blueprint.
+- id: bdd_hallway_light_at_dusk
+  alias: Hallway light at dusk
+  description: Added to the YAML configuration by hand.
+  triggers:
+    - trigger: sun
+      event: sunset
+  actions:
+    - action: light.turn_on
+      target:
+        entity_id: light.ceiling_lights

@@ -1,0 +1,25 @@
+# Served to Home Assistant by ha/blueprint-server.py at
+# http://blueprints:8080/dishwasher-done.<tag>.yaml (version 1).
+blueprint:
+  name: Dishwasher done notification
+  description: Lets you know when the dishwasher has finished.
+  domain: automation
+  input:
+    power_sensor:
+      name: Dishwasher power
+      selector:
+        entity:
+          filter:
+            domain: sensor
+triggers:
+  - trigger: numeric_state
+    entity_id: !input power_sensor
+    below: 5
+    for:
+      minutes: 2
+actions:
+  - action: persistent_notification.create
+    data:
+      title: Dishwasher
+      message: The dishwasher is done.
+mode: single

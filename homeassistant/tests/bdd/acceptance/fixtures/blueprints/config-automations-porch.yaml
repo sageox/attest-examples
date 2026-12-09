@@ -1,0 +1,12 @@
+# Served to Home Assistant by ha/blueprint-server.py, and saved over
+# automations.yaml by the Downloader integration (drivers/web/config-access.ts):
+# only the porch automation; the garage one moved to its own file. Synthetic test data.
+- id: bdd_porch_light_at_dusk
+  alias: Porch light at dusk
+  triggers:
+    - trigger: sun
+      event: sunset
+  actions:
+    - action: light.turn_on
+      target:
+        entity_id: light.ceiling_lights

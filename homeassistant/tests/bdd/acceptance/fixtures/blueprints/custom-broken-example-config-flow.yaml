@@ -1,0 +1,17 @@
+# Served to Home Assistant by ha/blueprint-server.py and saved as
+# custom_components/bdd_broken_example/config_flow.py by the Downloader
+# integration (drivers/web/system-restart.ts). Synthetic test data.
+"""Adding Broken example asks nothing."""
+
+from homeassistant.config_entries import ConfigFlow
+
+DOMAIN = "bdd_broken_example"
+
+
+class BrokenExampleConfigFlow(ConfigFlow, domain=DOMAIN):
+    VERSION = 1
+
+    async def async_step_user(self, user_input=None):
+        await self.async_set_unique_id(DOMAIN)
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(title="Broken example", data={})

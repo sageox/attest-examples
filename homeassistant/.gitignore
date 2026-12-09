@@ -1,0 +1,12 @@
+# Attest: dependencies, run evidence and compiled artifacts are generated, never committed.
+node_modules/
+.attest/
+tests/bdd/acceptance/compiled/
+
+# Home Assistant runtime state: per-run owner credentials and the instance
+# record written by scripts/ha.sh. HA's own config lives in Docker volumes.
+.ha/
+
+# Local environment and secrets (API keys, tokens).
+.env
+.env.*

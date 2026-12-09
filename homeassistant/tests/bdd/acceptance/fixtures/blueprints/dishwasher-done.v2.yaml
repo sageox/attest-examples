@@ -1,0 +1,30 @@
+# Version 2 of dishwasher-done.yaml, served for ...dishwasher-done.<tag>.yaml?version=2:
+# the author's update lets you write the message yourself.
+blueprint:
+  name: Dishwasher done notification
+  description: Lets you know when the dishwasher has finished, in your own words.
+  domain: automation
+  input:
+    power_sensor:
+      name: Dishwasher power
+      selector:
+        entity:
+          filter:
+            domain: sensor
+    message:
+      name: Message
+      default: The dishwasher is done.
+      selector:
+        text: {}
+triggers:
+  - trigger: numeric_state
+    entity_id: !input power_sensor
+    below: 5
+    for:
+      minutes: 2
+actions:
+  - action: persistent_notification.create
+    data:
+      title: Dishwasher
+      message: !input message
+mode: single

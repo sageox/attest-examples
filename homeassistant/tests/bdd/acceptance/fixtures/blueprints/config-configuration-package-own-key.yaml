@@ -1,0 +1,61 @@
+# Served to Home Assistant by ha/blueprint-server.py, and saved over
+# configuration.yaml by the Downloader integration (drivers/web/config-access.ts):
+# the fixture's own configuration (config-configuration-seeded.yaml), plus
+# the package "garage" with a key of its own for its toggle helper.
+# Synthetic test data. Keep the rest identical to config-configuration-seeded.yaml.
+default_config:
+
+demo:
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+# Meters the demo lacks, for the Energy dashboard's water and Now views: three
+# water meters (the garden and the pool are fed from the house supply) and the
+# gas and water flow rates. Fixed readings, like the demo's own meters: their
+# past is seeded as statistics by scripts/ha-fixture.mjs, and scenarios pick
+# them in the energy settings themselves.
+template:
+  - sensor:
+      - name: House water meter
+        unique_id: attest_house_water_meter
+        state: "0"
+        unit_of_measurement: L
+        device_class: water
+        state_class: total_increasing
+      - name: Garden water meter
+        unique_id: attest_garden_water_meter
+        state: "0"
+        unit_of_measurement: L
+        device_class: water
+        state_class: total_increasing
+      - name: Pool water meter
+        unique_id: attest_pool_water_meter
+        state: "0"
+        unit_of_measurement: L
+        device_class: water
+        state_class: total_increasing
+      - name: Water flow
+        unique_id: attest_water_flow
+        state: "6"
+        unit_of_measurement: L/min
+        device_class: volume_flow_rate
+        state_class: measurement
+      - name: Gas flow
+        unique_id: attest_gas_flow
+        state: "0.4"
+        unit_of_measurement: m³/h
+        device_class: volume_flow_rate
+        state_class: measurement
+
+input_boolean:
+  night_mode:
+    name: Night mode
+
+homeassistant:
+  packages:
+    garage:
+      input_boolean:
+        garage_night_mode:
+          name: Garage night mode
