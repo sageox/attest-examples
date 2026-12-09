@@ -1,0 +1,19 @@
+{
+  "repo_id": "repo_01a25cde-ba0c-726d-ae9d-dfb9f3a0cfd6",
+  "type": "git",
+  "init_at": "2026-12-09T22:13:50Z",
+  "repo_salt": "75967cbf97dcc19587be13b81be4fd0c9f22a38f",
+  "endpoint": "https://sageox.ai",
+  "fingerprint": {
+    "first_commit": "75967cbf97dcc19587be13b81be4fd0c9f22a38f",
+    "monthly_checkpoints": {
+      "2026-12": "75967cbf97dcc19587be13b81be4fd0c9f22a38f"
+    },
+    "ancestry_samples": [
+      "75967cbf97dcc19587be13b81be4fd0c9f22a38f"
+    ],
+    "remote_hashes": [
+      "sha256:776af40b0475fe3212cfdefb69749335f0e6b87fe2c46dbfd759cfbf8a205011"
+    ]
+  }
+}
