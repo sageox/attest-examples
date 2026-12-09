@@ -9,5 +9,8 @@
     "@zwave-js/server": "3.11.0",
     "@zwave-js/testing": "15.32.0",
     "zwave-js": "15.32.1"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.0"
   }
 }

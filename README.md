@@ -3,7 +3,9 @@
 Worked examples of [SageOx Attest](https://github.com/sageox/attest): behavior suites written in Gherkin for real open source projects, each with the drivers and fixture needed to run it. Every example publishes its reports to its own SageOx team, so you can read the result before running anything.
 
 <!-- examples:start -->
-_No examples yet._
+| Example | Tests | Reports | Run |
+|---|---|---|---|
+| [`homeassistant`](homeassistant/) | [home-assistant/core](https://github.com/home-assistant/core) | [sageox.ai/team/homeassistant](https://sageox.ai/team/homeassistant) | `./example homeassistant all` |
 <!-- examples:end -->
 
 Examples are independent test suites. They are not affiliated with or endorsed by the projects they test.

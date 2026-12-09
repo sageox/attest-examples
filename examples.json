@@ -1,1 +1,7 @@
-{}
+{
+  "homeassistant": {
+    "tests": "home-assistant/core",
+    "sageox_team": "https://sageox.ai/team/homeassistant",
+    "sageox_repo_id": "repo_01a1be54-dc56-74f1-a213-f1e72c782e4f"
+  }
+}
