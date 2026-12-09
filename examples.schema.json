@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Attest examples",
+  "description": "Maps each example directory to the project it tests and the SageOx team its reports are published to.",
+  "type": "object",
+  "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]*$" },
+  "additionalProperties": {
+    "type": "object",
+    "required": ["tests", "sageox_team", "sageox_repo_id"],
+    "additionalProperties": false,
+    "properties": {
+      "tests": {
+        "description": "GitHub owner/repo of the project the example tests.",
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+      },
+      "sageox_team": {
+        "description": "Public page of the SageOx team that receives the reports.",
+        "type": "string",
+        "pattern": "^https://sageox\\.ai/team/[a-z0-9-]+$"
+      },
+      "sageox_repo_id": {
+        "description": "SageOx repository the reports are published under.",
+        "type": "string",
+        "pattern": "^repo_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+      }
+    }
+  }
+}
