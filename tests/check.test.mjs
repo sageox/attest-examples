@@ -45,7 +45,7 @@ test("entries that do not match the schema are reported", () => {
   });
   assert.deepEqual(checkMapping(root), [
     'examples.json.demo: missing "sageox_repo_id"',
-    'examples.json.demo.sageox_team: "http://elsewhere.test/x" does not match ^https://sageox\\.ai/team/[a-z0-9-]+$',
+    'examples.json.demo.sageox_team: "http://elsewhere.test/x" does not match ^https://sageox\\.ai/team/[a-z0-9_-]+$',
     "examples.json.demo.extra: unknown key",
   ]);
 });

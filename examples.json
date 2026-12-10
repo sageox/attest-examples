@@ -8,5 +8,10 @@
     "tests": "home-assistant/core",
     "sageox_team": "https://sageox.ai/team/homeassistant",
     "sageox_repo_id": "repo_01a1be54-dc56-74f1-a213-f1e72c782e4f"
+  },
+  "omarchy": {
+    "tests": "omacom/omarchy",
+    "sageox_team": "https://sageox.ai/team/team_sm69io975b",
+    "sageox_repo_id": "repo_01a22f31-320b-7274-8968-458a787a3afa"
   }
 }

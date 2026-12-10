@@ -1,0 +1,4 @@
+# Dependencies, run evidence and compiled plans are generated, never committed.
+node_modules/
+.attest/
+acceptance/compiled/
