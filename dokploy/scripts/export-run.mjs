@@ -9,7 +9,7 @@
 // nothing newer. Prints one absolute export directory per line on stdout, in
 // the order of the runs, and nothing else there.
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { exportFrozenRun } from "@sageox/attest";
 
@@ -18,6 +18,12 @@ const RUNS_ROOT = join(ROOT, "e2e/.attest/runs");
 const EXPORTS_ROOT = join(ROOT, ".attest/exports");
 const LAST_TEST = join(ROOT, ".attest/last-test.json");
 const PROJECT = process.env.DOKPLOY_PROJECT ?? "e2e";
+// The same setting fixture/dokploy.sh takes; a relative path is relative to
+// e2e/, where the fixture's package scripts run.
+const STATE_ROOT = resolve(
+	join(ROOT, "e2e"),
+	process.env.DOKPLOY_STATE_DIR || ".dokploy",
+);
 
 function lastRuns() {
 	if (!existsSync(LAST_TEST))
@@ -32,7 +38,7 @@ function lastRuns() {
 // so a published run names its version. Export before `pnpm run down` and
 // before a reset to another version: both change or remove the record.
 function dokployVersion() {
-	const record = join(ROOT, "e2e/.dokploy", PROJECT, "instance.json");
+	const record = join(STATE_ROOT, PROJECT, "instance.json");
 	if (!existsSync(record)) return undefined;
 	const { version, image } = JSON.parse(readFileSync(record, "utf8"));
 	return typeof version === "string" && version !== ""
@@ -60,7 +66,7 @@ try {
 			const release = dokployVersion();
 			if (!release)
 				console.error(
-					`export: no Dokploy version record under e2e/.dokploy/${PROJECT}; the export of ${runId} will not name its version`,
+					`export: no Dokploy version record under ${join(STATE_ROOT, PROJECT)}; the export of ${runId} will not name its version`,
 				);
 			await exportFrozenRun({
 				runDir: join(RUNS_ROOT, runId),

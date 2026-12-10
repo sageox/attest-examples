@@ -559,27 +559,33 @@ export const verbs = {
 		let allRunning = false;
 		let noneRunning = false;
 		do {
-			await waitFor(
+			const loaded = await waitFor(
 				ctx,
 				{ gone: `${ACTIVE_PANEL} .animate-spin` },
 				"Wait for the containers to load",
 				20_000,
 			);
-			table = await containerTable(ctx);
+			// A tab still loading, or one that could not be read, proves nothing:
+			// counted as "none running" it would pass a stopped check for free.
+			table = loaded ? await containerTable(ctx) : null;
 			const rows = table?.rows ?? [];
 			const running = (member: string) =>
 				rows.some((row) => belongsTo(row, member) && row.state === "running");
-			allRunning = members.every(running);
-			noneRunning = !members.some(running);
+			allRunning = table !== null && members.every(running);
+			noneRunning = table !== null && !members.some(running);
 			if (body.want === "running" ? allRunning : noneRunning) break;
 			await sleep(REREAD_MS);
 			await press(ctx, REFRESH_BUTTON, "Refresh the containers");
 		} while (Date.now() - started < SETTLE_MS);
+		if (!table)
+			throw new Error(
+				`the Containers tab of "${body.service}" never finished loading, so nothing was read`,
+			);
 		return {
 			allRunning,
 			noneRunning,
-			stack: table?.stack ?? false,
-			containers: (table?.rows ?? []).map((row) => `${row.name} ${row.state}`),
+			stack: table.stack,
+			containers: table.rows.map((row) => `${row.name} ${row.state}`),
 		};
 	},
 

@@ -9,7 +9,7 @@
 	"scripts": {
 		"up": "pnpm --filter e2e run fixture:up",
 		"down": "pnpm --filter e2e run fixture:down",
-		"check": "pnpm run typecheck && pnpm run lint && pnpm --filter e2e run check:features && pnpm run compile",
+		"check": "pnpm run typecheck && pnpm run lint && node --test \"scripts/*.test.mjs\" && pnpm --filter e2e run check:features && pnpm run compile",
 		"test": "node scripts/run-tests.mjs",
 		"export": "node scripts/export-run.mjs",
 		"status": "pnpm --filter e2e run fixture:status",

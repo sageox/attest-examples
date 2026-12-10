@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
 	createAttestApp,
 	defineExecutor,
@@ -16,7 +18,13 @@ import { type InstanceRecord, instancePool } from "./instance-pool.js";
 // works with nothing running; exec needs the fixture up first.
 
 const project = process.env.DOKPLOY_PROJECT ?? "e2e";
-const stateDir = new URL(`./.dokploy/${project}/`, import.meta.url);
+// The same setting fixture/dokploy.sh takes; a relative path is relative to
+// this directory, where the fixture's package scripts run.
+const stateRoot = resolve(
+	fileURLToPath(new URL("./", import.meta.url)),
+	process.env.DOKPLOY_STATE_DIR || ".dokploy",
+);
+const stateDir = pathToFileURL(`${join(stateRoot, project)}/`);
 
 function readJson<T>(name: string): T | undefined {
 	const file = new URL(name, stateDir);

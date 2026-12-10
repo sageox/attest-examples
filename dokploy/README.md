@@ -63,6 +63,12 @@ pnpm run down
 - Export before `down`: the version record goes away with the instances.
 - While the fixture is up, a never-set-up Dokploy's setup page is reachable from your LAN. Run it on a network you trust.
 
+## Known limits
+
+- `DOKPLOY_BIND` set to one LAN address: the fixture's own health and seed requests still call loopback, so `up` waits until it times out. Keep the default bind.
+- Changed port settings (`DOKPLOY_PORT_*`) are not applied to instances that already run. Run `pnpm run down` first.
+- An onboarding instance that a scenario used is replaced in the background. Give it about two minutes after `test` before `down`, or run `down` again.
+
 ## Layout
 
 | Path | What |
