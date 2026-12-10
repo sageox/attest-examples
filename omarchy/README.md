@@ -14,36 +14,38 @@ flowchart LR
 
 ## What it tests
 
-| Scenario | File | What it shows |
+| Scenario | File | What the screenshots show |
 |---|---|---|
-| Ada's desktop comes up with its bar | [`desktop.feature`](acceptance/features/desktop.feature) | A fresh install boots to a desktop with the Omarchy bar at the top edge |
-| Ada switches to Catppuccin from the Omarchy menu | [`theme.feature`](acceptance/features/theme.feature) | Omarchy menu, Appearance, Theme, pick by name; Omarchy then reports that theme as current |
-| Ada opens a terminal and runs a command | [`terminal.feature`](acceptance/features/terminal.feature) | The Terminal key opens one window; the command's output lands in a file in the VM |
-| Ada starts the Calculator from the app launcher | [`launcher.feature`](acceptance/features/launcher.feature) | The launcher starts an app by name and closes |
-| Ada swaps two terminals side by side | [`windows.feature`](acceptance/features/windows.feature) | The focused tile moves from the right half to the left |
-| Ada takes a window to workspace 2 | [`windows.feature`](acceptance/features/windows.feature) | The window and Ada land on workspace 2; workspace 1 is empty |
-| Ada makes a window full screen and back | [`windows.feature`](acceptance/features/windows.feature) | The frame equals the monitor, then returns below the bar |
-| Ada closes a window from the keybindings help | [`keybindings.feature`](acceptance/features/keybindings.feature) | The help finds a binding by its description and runs it |
-| Ada takes a screenshot of a window | [`capture.feature`](acceptance/features/capture.feature) | One PNG of exactly the window's size appears in `~/Pictures/Screenshots` |
-| Ada hides the top bar and brings it back | [`top-bar.feature`](acceptance/features/top-bar.feature) | The bar leaves the top edge and the tile takes its strip, then both return |
-| Ada switches to the next background | [`background.feature`](acceptance/features/background.feature) | Omarchy reports the background selected in the switcher |
+| Ada's desktop comes up with its bar | [`desktop.feature`](acceptance/features/desktop.feature) | A fresh install: background, bar at the top edge, dock |
+| Ada switches to Catppuccin, Catppuccin Latte, Gruvbox and Nord from the Omarchy menu (one scenario per theme) | [`theme.feature`](acceptance/features/theme.feature) | Omarchy menu, Appearance, the theme picker filtered by name, then the Calculator, bar and background restyled |
+| Ada moves the bar to the bottom from the Omarchy menu | [`menu.feature`](acceptance/features/menu.feature) | Four menu levels (Appearance, Menu Bar, Position Bar, Bottom Bar), then the bar at the bottom edge |
+| Ada locks her screen from the System menu and unlocks it | [`lock.feature`](acceptance/features/lock.feature) | The System menu, the lock screen, the password typed, the desktop back |
+| Ada starts the Calculator from the app launcher | [`launcher.feature`](acceptance/features/launcher.feature) | The app grid, the grid filtered by typing, the Calculator in front |
+| Ada adds a rocket to her note from the emoji picker | [`emoji.feature`](acceptance/features/emoji.feature) | The emoji grid, the grid searched for "rocket", the emoji in her note in Write |
+| Ada dismisses her notifications | [`notifications.feature`](acceptance/features/notifications.feature) | Two notification cards, then one, then none |
+| Ada switches to the next background | [`background.feature`](acceptance/features/background.feature) | The background switcher's carousel, then the new background |
+| Ada swaps Files and Write side by side | [`windows.feature`](acceptance/features/windows.feature) | Two apps tiled left and right, then swapped |
+| Ada closes a window from the keybindings help | [`keybindings.feature`](acceptance/features/keybindings.feature) | The keybindings help searched for "Close window", then the empty desktop |
+| Ada takes a screenshot of a window | [`capture.feature`](acceptance/features/capture.feature) | Omarchy's capture overlay over the Calculator, then the "saved" notification |
 
-Ten more scenarios under [`acceptance/features/bugs/`](acceptance/features/bugs/) come in pairs. Five, tagged `@bug`, state what a user should get and fail on Omarchy 4.6.0; each has a `@control` beside it, the same steps with one thing changed, which passes. [BUGS.md](BUGS.md) lists them with their upstream issues.
+Twelve more scenarios under [`acceptance/features/bugs/`](acceptance/features/bugs/) come in pairs. Six, tagged `@bug`, state what a user should get and fail on Omarchy 4.6.0; each has a `@control` beside it, the same steps with one thing changed, which passes. [BUGS.md](BUGS.md) lists them with their upstream issues.
 
-Targets Omarchy 4.6.0 (aarch64) on Hyprland 0.57. Every step keeps a screenshot: 295 for the whole suite.
+The windows in these scenarios are Omarchy's own graphical apps (Files, Write, the Calculator), opened with their keybindings; no scenario uses a terminal. Every verdict is read from the desktop's state (Hyprland's windows and layers, Omarchy's own commands, a saved file, the clipboard), never from pixels. The screenshots are evidence for a person.
+
+Targets Omarchy 4.6.0 (aarch64) on Hyprland 0.57. Every step keeps a screenshot: about 400 for the whole suite.
 
 | Run | Scenarios | Result | Wall clock, 4 VMs at once |
 |---|---|---|---|
-| `npm test` | all 21 | 16 pass, the 5 `@bug` scenarios fail, exit code 4 | about 2.5 to 3.5 minutes |
-| `npm test -- 'features/*.feature'` | the 11 above | all pass, exit code 0 | about 80 s |
-| `npm test -- features/bugs` | the 10 pairs | 5 pass, 5 fail, exit code 4 | about 2.5 minutes at `--sessions 2` |
-| `npm test -- features/desktop.feature` | 1 | passes | about 16 s |
+| `npm test` | all 26 | 20 pass, the 6 `@bug` scenarios fail, exit code 4 | about 3.5 minutes |
+| `npm test -- 'features/*.feature'` | the 14 above | all pass, exit code 0 | about 1 minute 45 s |
+| `npm test -- features/bugs` | the 12 in pairs | 6 pass, 6 fail, exit code 4 | about 1 minute 45 s |
+| `npm test -- features/desktop.feature` | 1 | passes | about 18 s |
 
-One scenario takes 20 to 45 s, of which about 11 s is its VM booting. Measured on an Apple M5 Max.
+One scenario takes 18 to 40 s, of which about 12 s is its VM booting. Measured on an Apple M5 Max.
 
 ## What it does not cover
 
-- No updates, package installs, the installer itself, the lock screen, or anything that needs real hardware (GPU, battery, bluetooth, wifi, audio).
+- No terminal, no updates, package installs, the installer itself, or anything that needs real hardware (GPU, battery, bluetooth, wifi, audio).
 - Apple Silicon Macs only. There is no Linux or x86 path for the VMs, so the scenarios do not run in CI; CI runs `check` alone.
 - The desktop renders in software (no GPU in the VM), at 1920x1080 on one monitor.
 - Recovery from a VM that fails to boot has not been exercised.
@@ -66,7 +68,7 @@ From the repository root, with the example runner:
 ./example omarchy install  # npm ci from public npm
 ./example omarchy check    # type check, attest compile --strict and the unit tests; needs no VM
 ./example omarchy up       # check the host tools; build the base image if there is none (once, tens of minutes)
-./example omarchy test     # compile, then run every scenario, one throwaway VM each; ends with exit code 4 because the five @bug scenarios fail
+./example omarchy test     # compile, then run every scenario, one throwaway VM each; ends with exit code 4 because the six @bug scenarios fail
 ./example omarchy export   # freeze that run for publishing
 ./example omarchy down     # stop any VM a killed run left behind
 ```
@@ -96,7 +98,7 @@ npm run down
 | `MEM` | 8G | Memory per VM |
 | `BASE_DIR` | `~/.cache/attest-omarchy/omarchy-4.6.0-aarch64` | The base image directory |
 
-A VM boots to its desktop in about 11 s; its SSH port is forwarded on `127.0.0.1` only. The image's SSH key is generated when the image is built and stays in the image directory. The image's user and disk password are a fixed throwaway value set in `vm/build-base-image.sh`; the VM is reachable only from your own machine.
+A VM boots to its desktop in about 11 s; its SSH port is forwarded on `127.0.0.1` only. The image's SSH key is generated when the image is built and stays in the image directory. The image's user and disk password are a fixed throwaway value set in `vm/build-base-image.sh` (the lock-screen scenario types it); the VM is reachable only from your own machine.
 
 ## How it works
 
@@ -109,7 +111,7 @@ A VM boots to its desktop in about 11 s; its SSH port is forwarded on `127.0.0.1
 | VM scripts | [`vm/`](vm/) |
 | App file, which registers the `hyprland` executor | [`attest.server.ts`](attest.server.ts) |
 
-How a session reaches its VM: the backend sets `ATTEST_HYPRLAND_TOOL_WRAPPER` in the session's environment to that VM's `ssh` script, and Attest's built-in `hyprland` executor runs every tool through it ([the tool wrapper](https://github.com/sageox/attest/blob/main/docs/guides/hyprland-desktops.md#the-tool-wrapper)). The theme driver reads Omarchy's own state through the same script.
+How a session reaches its VM: the backend sets `ATTEST_HYPRLAND_TOOL_WRAPPER` in the session's environment to that VM's `ssh` script, and Attest's built-in `hyprland` executor runs every tool through it ([the tool wrapper](https://github.com/sageox/attest/blob/main/docs/guides/hyprland-desktops.md#the-tool-wrapper)). The drivers read Omarchy's own state through the same script.
 
 Only the desktop is in the VM. The session, including this example's driver code, runs in the Attest process on your machine, with no isolation and no network allowlist. That is a choice for test code this example wrote itself; don't copy the backend for tests you would not run on your own machine.
 
