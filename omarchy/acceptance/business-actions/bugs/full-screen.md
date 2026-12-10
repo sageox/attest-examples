@@ -1,7 +1,7 @@
 ---
 aliases:
   primary:
-    - "{persona} makes the window full screen"
+    - "{persona} puts the terminal in full screen"
 ---
 
 # Make the window full screen

@@ -18,15 +18,35 @@ flowchart LR
 |---|---|---|
 | Ada's desktop comes up with its bar | [`desktop.feature`](acceptance/features/desktop.feature) | A fresh install boots to a desktop with the Omarchy bar at the top edge |
 | Ada switches to Catppuccin from the Omarchy menu | [`theme.feature`](acceptance/features/theme.feature) | Omarchy menu, Appearance, Theme, pick by name; Omarchy then reports that theme as current |
+| Ada opens a terminal and runs a command | [`terminal.feature`](acceptance/features/terminal.feature) | The Terminal key opens one window; the command's output lands in a file in the VM |
+| Ada starts the Calculator from the app launcher | [`launcher.feature`](acceptance/features/launcher.feature) | The launcher starts an app by name and closes |
+| Ada swaps two terminals side by side | [`windows.feature`](acceptance/features/windows.feature) | The focused tile moves from the right half to the left |
+| Ada takes a window to workspace 2 | [`windows.feature`](acceptance/features/windows.feature) | The window and Ada land on workspace 2; workspace 1 is empty |
+| Ada makes a window full screen and back | [`windows.feature`](acceptance/features/windows.feature) | The frame equals the monitor, then returns below the bar |
+| Ada closes a window from the keybindings help | [`keybindings.feature`](acceptance/features/keybindings.feature) | The help finds a binding by its description and runs it |
+| Ada takes a screenshot of a window | [`capture.feature`](acceptance/features/capture.feature) | One PNG of exactly the window's size appears in `~/Pictures/Screenshots` |
+| Ada hides the top bar and brings it back | [`top-bar.feature`](acceptance/features/top-bar.feature) | The bar leaves the top edge and the tile takes its strip, then both return |
+| Ada switches to the next background | [`background.feature`](acceptance/features/background.feature) | Omarchy reports the background selected in the switcher |
 
-Targets Omarchy 4.6.0 (aarch64) on Hyprland 0.57. A run takes about 35 s and keeps a screenshot per step.
+Ten more scenarios under [`acceptance/features/bugs/`](acceptance/features/bugs/) come in pairs. Five, tagged `@bug`, state what a user should get and fail on Omarchy 4.6.0; each has a `@control` beside it, the same steps with one thing changed, which passes. [BUGS.md](BUGS.md) lists them with their upstream issues.
+
+Targets Omarchy 4.6.0 (aarch64) on Hyprland 0.57. Every step keeps a screenshot: 295 for the whole suite.
+
+| Run | Scenarios | Result | Wall clock, 4 VMs at once |
+|---|---|---|---|
+| `npm test` | all 21 | 16 pass, the 5 `@bug` scenarios fail, exit code 4 | about 2.5 to 3.5 minutes |
+| `npm test -- 'features/*.feature'` | the 11 above | all pass, exit code 0 | about 80 s |
+| `npm test -- features/bugs` | the 10 pairs | 5 pass, 5 fail, exit code 4 | about 2.5 minutes at `--sessions 2` |
+| `npm test -- features/desktop.feature` | 1 | passes | about 16 s |
+
+One scenario takes 20 to 45 s, of which about 11 s is its VM booting. Measured on an Apple M5 Max.
 
 ## What it does not cover
 
-- Only these two scenarios: no app launching, window management, settings other than the theme, updates or the installer itself.
+- No updates, package installs, the installer itself, the lock screen, or anything that needs real hardware (GPU, battery, bluetooth, wifi, audio).
 - Apple Silicon Macs only. There is no Linux or x86 path for the VMs, so the scenarios do not run in CI; CI runs `check` alone.
 - The desktop renders in software (no GPU in the VM), at 1920x1080 on one monitor.
-- More than two VMs at once, and recovery from a VM that fails to boot, have not been exercised.
+- Recovery from a VM that fails to boot has not been exercised.
 
 ## Before you start
 
@@ -46,7 +66,7 @@ From the repository root, with the example runner:
 ./example omarchy install  # npm ci from public npm
 ./example omarchy check    # type check, attest compile --strict and the unit tests; needs no VM
 ./example omarchy up       # check the host tools; build the base image if there is none (once, tens of minutes)
-./example omarchy test     # compile, then run both scenarios, one throwaway VM each
+./example omarchy test     # compile, then run every scenario, one throwaway VM each; ends with exit code 4 because the five @bug scenarios fail
 ./example omarchy export   # freeze that run for publishing
 ./example omarchy down     # stop any VM a killed run left behind
 ```
@@ -67,7 +87,7 @@ npm run down
 | `test` | `attest compile --strict`, then `attest exec` with your arguments. Each session boots a throwaway overlay of the base image and deletes it when the session ends; the base image is never written. Exits with Attest's code and writes the run id to `.attest/last-test.json`. |
 | `export` | Freezes the run of the last `test` (or the run ids you name) under `.attest/exports/` and prints one directory per line. |
 | `down` | Stops the VMs of a run that was killed and deletes their temporary directories. It also stops a run still in progress. The base image stays; delete its directory to rebuild it. |
-| `check` | Static: `tsc`, `attest compile --strict`, and the unit tests of the theme driver and the export list. Runs on Linux. |
+| `check` | Static: `tsc`, `attest compile --strict`, and the unit tests of the drivers and the export list. Runs on Linux. |
 
 | Knob | Default | Meaning |
 |---|---|---|
@@ -84,7 +104,7 @@ A VM boots to its desktop in about 11 s; its SSH port is forwarded on `127.0.0.1
 |---|---|
 | Scenarios | [`acceptance/features/`](acceptance/features/) |
 | Step phrases mapped to driver calls and assertions | [`acceptance/business-actions/`](acceptance/business-actions/), [`acceptance/verifications/`](acceptance/verifications/) |
-| Drivers | [`desktop.ts`](acceptance/drivers/desktop/desktop.ts), [`theme.ts`](acceptance/drivers/desktop/theme.ts) |
+| Drivers | [`acceptance/drivers/desktop/`](acceptance/drivers/desktop/), one module per area |
 | Session backend (one VM per session) | [`vm-per-session-provider.ts`](vm-per-session-provider.ts) |
 | VM scripts | [`vm/`](vm/) |
 | App file, which registers the `hyprland` executor | [`attest.server.ts`](attest.server.ts) |
@@ -106,7 +126,7 @@ A name the picker doesn't offer fails the When step with the names it did offer,
 
 ### The `hyprland` executor
 
-Built into Attest 0.3.0 (experimental) and imported from its own entry point; [Hyprland desktops](https://github.com/sageox/attest/blob/main/docs/guides/hyprland-desktops.md) lists its actions, config and evidence.
+Built into Attest 0.3.0 and imported from its own entry point; [Hyprland desktops](https://github.com/sageox/attest/blob/main/docs/guides/hyprland-desktops.md) lists its actions, config and evidence.
 
 ```ts
 import { hyprlandExecutor } from "@sageox/attest/executors/hyprland";

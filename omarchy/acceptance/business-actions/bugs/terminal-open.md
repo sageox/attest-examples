@@ -1,7 +1,7 @@
 ---
 aliases:
   fast:
-    - "{persona} has a terminal open"
+    - "{persona} has one tiled terminal open"
 ---
 
 # A terminal is open
