@@ -22,7 +22,7 @@ function failure(outcome: { status: string; diagnostics?: Diagnostic[] }): strin
 }
 
 /** Dispatches a desktop action and fails the step, saying what Ada was doing, unless it completed. */
-async function act(ctx: VerbContext, action: HyprlandAction, doing: string): Promise<void> {
+export async function act(ctx: VerbContext, action: HyprlandAction, doing: string): Promise<void> {
   const outcome = await ctx.dispatch(action);
   if (outcome.status !== "completed") throw new Error(`${doing}: ${failure(outcome)}`);
 }
@@ -187,7 +187,7 @@ export async function focusedWindow(ctx: VerbContext): Promise<Win | null> {
 }
 
 // How long a key press may take to show in the desktop's state: starting a
-// program is the slowest thing a press does here (a terminal takes about a
+// program is the slowest thing a press does here (an app takes about a
 // second on a loaded VM). A press that never lands still fails within seconds.
 const SHOWS_WITHIN_MS = 10_000;
 

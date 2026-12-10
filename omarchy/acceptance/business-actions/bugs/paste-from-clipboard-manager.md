@@ -7,7 +7,7 @@ aliases:
 # Paste an entry from the clipboard manager
 
 Ada opens the clipboard manager and presses Enter on its first entry, the
-text she copied last. Omarchy pastes the entry into the focused terminal.
+text she copied last. Omarchy pastes the entry into the focused window, her note in Write.
 
 ```yaml runspec=primary
 version: 2

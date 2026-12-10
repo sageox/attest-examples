@@ -5,11 +5,15 @@
 // must not cost real time.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VerbContext } from "@sageox/attest";
+import { verbs as apps } from "./apps.js";
 import { backgroundName, verbs as background } from "./background.js";
 import { imageSize, verbs as capture } from "./capture.js";
 import { parseWindows, verbs as desk } from "./desk.js";
+import { verbs as emoji } from "./emoji.js";
 import { exactly } from "./launcher.js";
-import { layerTop, verbs as topBar } from "./top-bar.js";
+import { verbs as lock } from "./lock.js";
+import { verbs as menu } from "./menu.js";
+import { verbs as notifications } from "./notifications.js";
 import { sideOf, verbs as windows } from "./windows.js";
 
 type Action = { executor: string; kind: string; payload: Record<string, unknown> };
@@ -17,8 +21,8 @@ type Action = { executor: string; kind: string; payload: Record<string, unknown>
 const client = (address: string, over: Record<string, unknown> = {}) => ({
   address,
   mapped: true,
-  class: "foot",
-  title: "terminal",
+  class: "folio",
+  title: "Home",
   workspace: { id: 1, name: "1" },
   at: [12, 38],
   size: [941, 1030],
@@ -110,19 +114,6 @@ describe("reading the desktop", () => {
     ]);
   });
 
-  it("findsTheBarAboveTheScreenInHyprctlsNestedLayers", () => {
-    const layers = JSON.stringify({
-      "Virtual-1": {
-        levels: {
-          "0": [{ namespace: "omarchy-background", y: 0 }],
-          "2": [{ namespace: "omarchy-bar", y: -26 }],
-        },
-      },
-    });
-    expect(layerTop(layers, "omarchy-bar")).toBe(-26);
-    expect(layerTop(layers, "omarchy-dock")).toBeNull();
-  });
-
   it("readsAPngsSizeAndRefusesOtherFiles", () => {
     expect(imageSize("PNG image data, 1896 x 1030, 8-bit/color RGBA, non-interlaced")).toEqual([1896, 1030]);
     expect(imageSize("JPEG image data, JFIF standard 1.01, 1896 x 1030")).toBeNull();
@@ -192,58 +183,134 @@ describe("windows driver: which side the focused window is on", () => {
   });
 });
 
-describe("windows driver: focusedFrame", () => {
-  it("tellsAFullScreenWindowFromATileBelowTheBar", async () => {
-    const tiled = scriptedDesktop({ clients: [client("0xa")], layers: [bar(0)] });
-    expect(await settled(windows.focusedFrame(tiled.ctx))).toEqual({
-      fullScreen: false,
-      floating: false,
-      coversScreen: false,
-      belowBar: true,
-      captured: true,
+describe("apps driver", () => {
+  it("refusesAnAppItHasNoKeybindingFor", async () => {
+    const { ctx } = scriptedDesktop({});
+    await expect(apps.open(ctx, { app: "Paint" })).rejects.toThrow('no keybinding known for "Paint"');
+  });
+
+  it("reportsNoWindowOpenedWhenTheKeyStartedNothing", async () => {
+    const { ctx, desktop } = scriptedDesktop({});
+    const running = apps.open(ctx, { app: "Files" });
+    running.catch(() => {});
+    expect(await settled(running)).toMatchObject({ opened: 0, windows: 0, focused: false });
+    expect(desktop.pressed).toEqual(["File manager"]);
+  });
+
+  it("countsOnlyWindowsOfTheAppAndSaysTheCalculatorFloats", async () => {
+    const { ctx, desktop } = scriptedDesktop({
+      clients: [client("0xa", { class: "folio" })],
+      onPress: () => desktop.clients.unshift(client("0xb", { class: "omacalc", floating: true })),
     });
-    // Out of full screen but floating: below the bar, yet not back in a tile.
-    const floating = scriptedDesktop({
-      clients: [client("0xa", { at: [200, 200], size: [800, 500], floating: true })],
-      layers: [bar(0)],
+    expect(await settled(apps.open(ctx, { app: "Calculator" }))).toEqual({
+      opened: 1,
+      windows: 2,
+      focused: true,
+      placed: "floating",
     });
-    expect(await settled(windows.focusedFrame(floating.ctx))).toMatchObject({
-      fullScreen: false,
-      floating: true,
-      belowBar: true,
+  });
+
+  it("refusesToTypeASumWhenTheCalculatorIsNotFocused", async () => {
+    const { ctx } = scriptedDesktop({ clients: [client("0xa", { class: "folio" })] });
+    await expect(apps.calculate(ctx, { sum: "1+1" })).rejects.toThrow("the Calculator does not have the focus");
+  });
+
+  it("reportsNoAnswerWhenNothingWasCopied", async () => {
+    const { ctx } = scriptedDesktop({ clients: [client("0xa", { class: "omacalc" })] });
+    expect(await settled(apps.calculate(ctx, { sum: "1+1" }))).toEqual({ copied: false });
+    expect(await settled(apps.answer(ctx))).toEqual({ answer: null, captured: true });
+  });
+
+  it("returnsTheCopiedAnswerAsTheCalculatorWroteIt", async () => {
+    const { ctx } = scriptedDesktop({
+      clients: [client("0xa", { class: "omacalc" })],
+      commands: { "wl-paste --no-newline --type text": () => "5.55111512312578e-17" },
     });
-    const full = scriptedDesktop({
-      clients: [client("0xa", { at: [0, 0], size: [1920, 1080], fullscreen: 2 })],
-      layers: [bar(0)],
-    });
-    expect(await settled(windows.focusedFrame(full.ctx))).toEqual({
-      fullScreen: true,
-      floating: false,
-      coversScreen: true,
-      belowBar: false,
-      captured: true,
-    });
+    expect(await settled(apps.answer(ctx))).toMatchObject({ answer: "5.55111512312578e-17" });
   });
 });
 
-describe("top bar driver: hidden", () => {
-  it("needsTheBarOffScreenAndTheWindowInItsStrip", async () => {
-    const hidden = scriptedDesktop({ clients: [client("0xa", { at: [12, 12] })], layers: [bar(-26)] });
-    expect(await settled(topBar.hidden(hidden.ctx))).toEqual({
-      offScreen: true,
-      windowTookItsSpace: true,
-      captured: true,
+describe("emoji driver: insert", () => {
+  const note = (title: string) => client("0xa", { class: "omawrite", title });
+
+  it("savesTheNoteOnceWriteMarksItChanged", async () => {
+    const { ctx, desktop } = scriptedDesktop({
+      clients: [note("launch.md - Write")],
+      onPress: (p) => {
+        if (p.keys === "Enter") desktop.clients[0] = note("* launch.md - Write");
+        if (p.keys === "Ctrl+S") desktop.clients[0] = note("launch.md - Write");
+      },
     });
-    const shown = scriptedDesktop({ clients: [client("0xa")], layers: [bar(0)] });
-    expect(await settled(topBar.hidden(shown.ctx))).toMatchObject({
-      offScreen: false,
-      windowTookItsSpace: false,
-    });
+    expect(await settled(emoji.insert(ctx, { name: "rocket" }))).toEqual({ inserted: true });
+    expect(desktop.pressed).toEqual(["Emojis", "Enter", "Ctrl+S"]);
   });
 
-  it("reportsABarThatNeverMoved", async () => {
-    const { ctx } = scriptedDesktop({ layers: [bar(0)] });
-    expect(await settled(topBar.toggle(ctx))).toEqual({ moved: false });
+  it("reportsNothingInsertedAndSavesNothingWhenTheNoteNeverChanges", async () => {
+    const { ctx, desktop } = scriptedDesktop({ clients: [note("launch.md - Write")] });
+    expect(await settled(emoji.insert(ctx, { name: "rocket" }))).toEqual({ inserted: false });
+    expect(desktop.pressed).not.toContain("Ctrl+S");
+  });
+});
+
+describe("menu driver: bar", () => {
+  it("namesTheEdgeTheBarLayerIsAgainst", async () => {
+    const top = scriptedDesktop({ layers: [bar(0)] });
+    expect(await settled(menu.bar(top.ctx))).toEqual({ edge: "top", menuOpen: false, captured: true });
+    const bottom = scriptedDesktop({ layers: [bar(1054), { namespace: "omarchy-menu", at: [0, 0], size: [1920, 1080] }] });
+    expect(await settled(menu.bar(bottom.ctx))).toEqual({ edge: "bottom", menuOpen: true, captured: true });
+    // Hidden above the screen: neither edge.
+    const hidden = scriptedDesktop({ layers: [bar(-26)] });
+    expect(await settled(menu.bar(hidden.ctx))).toMatchObject({ edge: "elsewhere" });
+  });
+
+  it("reportsTheSameEdgeWhenTheMenuEntryMovedNothing", async () => {
+    const { ctx, desktop } = scriptedDesktop({ layers: [bar(0)] });
+    const result = await settled(menu.choose(ctx, { path: "Appearance > Menu Bar > Position Bar > Bottom Bar" }));
+    expect(result).toEqual({ from: "top", to: "top", moved: false });
+    expect(desktop.pressed).toEqual(["Omarchy menu", "Enter", "Enter", "Enter", "Enter"]);
+  });
+});
+
+describe("lock driver", () => {
+  it("reportsAScreenThatNeverLocked", async () => {
+    const { ctx } = scriptedDesktop({ commands: { "omarchy-shell lock isLocked": () => "false" } });
+    expect(await settled(lock.lockFromSystemMenu(ctx))).toEqual({ wasLocked: false, locked: false });
+  });
+
+  it("reportsAScreenThatStayedLockedAfterThePassword", async () => {
+    const { ctx } = scriptedDesktop({ commands: { "omarchy-shell lock isLocked": () => "true" } });
+    expect(await settled(lock.unlock(ctx))).toEqual({ locked: true });
+    expect(await settled(lock.unlocked(ctx))).toMatchObject({ locked: true, barUp: false });
+  });
+});
+
+describe("notifications driver", () => {
+  const counting = (counts: number[]) => {
+    let last = counts[0] ?? 0;
+    return scriptedDesktop({
+      commands: { "omarchy-shell notifications count": () => String((last = counts.shift() ?? last)) },
+    });
+  };
+
+  it("reportsNoCardDismissedWhenTheCountNeverChanges", async () => {
+    const { ctx } = counting([2]);
+    expect(await settled(notifications.dismiss(ctx, { which: "last notification" }))).toEqual({ dismissed: 0 });
+  });
+
+  it("reportsHowManyCardsTheHistoryAdded", async () => {
+    const { ctx, desktop } = counting([2, 2, 4]);
+    expect(await settled(notifications.openHistory(ctx))).toEqual({ added: 2 });
+    expect(desktop.pressed).toEqual(["Open notification history"]);
+  });
+
+  it("reportsCardsStillOnScreenWhenTheyNeverTimeOut", async () => {
+    const { ctx } = counting([0, 2]);
+    expect(await settled(notifications.arrive(ctx, { stay: false }))).toEqual({ arrived: 2, showing: 2 });
+  });
+
+  it("countsAsTextForAStepsNumber", async () => {
+    const { ctx } = counting([4]);
+    expect(await settled(notifications.showing(ctx))).toEqual({ showing: "4", captured: true });
   });
 });
 
