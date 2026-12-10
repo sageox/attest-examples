@@ -31,7 +31,7 @@ const gate = `http://${hostAddress()}:${fixture?.ports.gate ?? 14180}`;
 
 const app = createAttestApp({
   project: {
-    name: "gastown",
+    name: "gastown-wasteland",
     acceptanceRoot: new URL("./acceptance/", import.meta.url),
     features: "features/**/*.feature",
     businessActions: "business-actions/**/*.md",

@@ -1,4 +1,4 @@
-# Gas Town example
+# Gas Town: Wasteland example
 
 **Five everyday Wasteland journeys ([gastownhall/wasteland](https://github.com/gastownhall/wasteland), the Gas Town wanted board), run by [Attest](https://www.npmjs.com/package/@sageox/attest) in a real browser against Wasteland's own e2e servers, built from a pinned commit.** Each journey is a pair: a `@bug` scenario that states what a user should get, and a `@control` that differs in one thing and passes.
 
@@ -47,11 +47,11 @@ flowchart LR
 From the repository root:
 
 ```bash
-./example gastown check     # type check, attest compile --strict, unit tests; no fixture
-./example gastown up        # clone and build Wasteland once (about a minute), start it
-./example gastown test      # the ten scenarios; on the baseline 4 pass and 6 fail (BUGS.md)
-./example gastown export    # freeze the runs of that test
-./example gastown down
+./example gastown-wasteland check       # type check, attest compile --strict, unit tests; no fixture
+./example gastown-wasteland up          # clone and build Wasteland once (about a minute), start it
+./example gastown-wasteland test        # the ten scenarios; on the baseline 4 pass and 6 fail (BUGS.md)
+./example gastown-wasteland export      # freeze the runs of that test
+./example gastown-wasteland down
 ```
 
 Or in this directory, which also works copied out on its own:
