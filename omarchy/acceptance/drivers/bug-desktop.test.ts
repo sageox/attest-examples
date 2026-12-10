@@ -21,18 +21,16 @@ interface Window {
   floating: boolean;
   pinned: boolean;
   fullscreen: number;
-  focusHistoryID: number;
 }
 
-const terminal = (over: Partial<Window> = {}): Window => ({
-  class: "foot",
-  title: "ada@desk:~",
+const files = (over: Partial<Window> = {}): Window => ({
+  class: "folio",
+  title: "Home",
   workspace: { name: "1" },
   size: [1896, 1030],
   floating: false,
   pinned: false,
   fullscreen: 0,
-  focusHistoryID: 0,
   ...over,
 });
 
@@ -79,13 +77,13 @@ afterEach(() => vi.useRealTimers());
 
 describe("bug driver: window", () => {
   it("reportsAMinimizedWindowAsInTheDock", async () => {
-    const { ctx } = withWindows([terminal({ workspace: { name: "special:minimized" } })]);
+    const { ctx } = withWindows([files({ workspace: { name: "special:minimized" } })]);
     const result = await settled(verbs.window(ctx, { expected: "in the dock" }));
     expect(result).toMatchObject({ window: "in the dock", place: "in the dock" });
   });
 
   it("namesTheWorkspaceAndStateOfAWindowThatDidNotReachTheDock", async () => {
-    const { ctx } = withWindows([terminal({ floating: true, pinned: true, size: [1300, 900] })]);
+    const { ctx } = withWindows([files({ floating: true, pinned: true, size: [1300, 900] })]);
     const result = await settled(verbs.window(ctx, { expected: "in the dock" }));
     expect(result).toEqual({
       window: "pinned pop-out",
@@ -97,7 +95,7 @@ describe("bug driver: window", () => {
   });
 
   it("reportsAFloatedFullScreenWindowAsNeitherPinnedNorSmallerThanTheScreen", async () => {
-    const { ctx } = withWindows([terminal({ floating: true, fullscreen: 2, size: [1920, 1080] })]);
+    const { ctx } = withWindows([files({ floating: true, fullscreen: 2, size: [1920, 1080] })]);
     const result = await settled(verbs.window(ctx, { expected: "pinned pop-out" }));
     expect(result).toMatchObject({
       window: "full screen, floating, not pinned",
@@ -106,43 +104,10 @@ describe("bug driver: window", () => {
   });
 
   it("failsTheStepWhenTheDesktopDoesNotHoldExactlyOneWindow", async () => {
-    const { ctx } = withWindows([terminal(), terminal({ focusHistoryID: 1 })]);
+    const { ctx } = withWindows([files(), files()]);
     await expect(settled(verbs.window(ctx, { expected: "in the dock" }))).rejects.toThrow(
       "expected one window on the desktop, found 2",
     );
-  });
-});
-
-describe("bug driver: secondTerminal", () => {
-  const folder = "~/Projects/notes:2026";
-
-  it("reportsOneTerminalWhenNoSecondOneOpened", async () => {
-    const { ctx } = withWindows([terminal({ title: `ada@desk:${folder}` })]);
-    const result = await settled(verbs.secondTerminal(ctx, { folder }));
-    expect(result).toEqual({ terminals: 1, newestInFolder: false, captured: true });
-  });
-
-  it("acceptsASecondTerminalOnlyWhenTheNewestIsInTheFolder", async () => {
-    const first = terminal({ title: `ada@desk:${folder}`, focusHistoryID: 1 });
-    const inFolder = withWindows([first, terminal({ title: `ada@desk:${folder}` })]);
-    expect(await settled(verbs.secondTerminal(inFolder.ctx, { folder }))).toMatchObject({
-      terminals: 2,
-      newestInFolder: true,
-    });
-    const atHome = withWindows([first, terminal({ title: "ada@desk:~" })]);
-    expect(await settled(verbs.secondTerminal(atHome.ctx, { folder }))).toMatchObject({
-      terminals: 2,
-      newestInFolder: false,
-    });
-  });
-
-  it("doesNotCountAWindowThatIsNotATerminal", async () => {
-    const { ctx } = withWindows([
-      terminal({ title: `ada@desk:${folder}`, focusHistoryID: 1 }),
-      terminal({ class: "org.omarchy.files", title: `ada@desk:${folder}` }),
-    ]);
-    const result = await settled(verbs.secondTerminal(ctx, { folder }));
-    expect(result).toMatchObject({ terminals: 1, newestInFolder: false });
   });
 });
 

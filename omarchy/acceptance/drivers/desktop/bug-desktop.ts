@@ -1,5 +1,6 @@
-// The driver of the scenarios under features/bugs/: windows and terminals, the
-// clipboard manager, and the pickers under Setup > Region. Every change comes
+// The driver of most scenarios under features/bugs/: one window popped out,
+// minimized or made full screen, the clipboard manager, and the pickers under
+// Setup > Region. Every change comes
 // from a key press; every verdict comes from the desktop's own state, read in
 // the VM (Hyprland's windows, the clipboard, the open menu). Screenshots are
 // evidence for a human. One file, helpers included: every file in the
@@ -131,7 +132,7 @@ async function readUntil<T>(
   }
 }
 
-// --- Windows and terminals ---------------------------------------------------
+// --- The window ---------------------------------------------------------------
 
 /** The fields of `hyprctl -j clients` these scenarios judge by. */
 interface Client {
@@ -143,22 +144,14 @@ interface Client {
   pinned: boolean;
   /** 0 none, 1 maximized, 2 full screen. */
   fullscreen: number;
-  /** 0 is the window focused last. */
-  focusHistoryID: number;
 }
 
-// Omarchy's terminal on 4.6.0; its window class is how a terminal is told
-// from any other window.
-const TERMINAL_CLASS = "foot";
 // Where "Minimize window to the dock" puts a window.
 const DOCK_WORKSPACE = "special:minimized";
 
 async function clients(ctx: VerbContext): Promise<Client[]> {
   return JSON.parse(await read(ctx, ["hyprctl", "-j", "clients"], "hyprland-clients")) as Client[];
 }
-
-const terminals = async (ctx: VerbContext) =>
-  (await clients(ctx)).filter((client) => client.class === TERMINAL_CLASS);
 
 /**
  * One window in the words a person would use. "pinned pop-out" and "in the
@@ -226,14 +219,10 @@ async function hasRow(ctx: VerbContext, index: number): Promise<boolean> {
 const PICKER_ROW = 5;
 
 export const verbsMeta = {
-  openTerminal: { title: "Open a terminal" },
-  enterFolder: { title: "Go to a folder in the terminal" },
-  openAnotherTerminal: { title: "Press the Terminal key again" },
   fullScreen: { title: "Make the window full screen" },
   popOut: { title: "Pop the window out" },
   minimize: { title: "Minimize the window to the dock" },
   window: { title: "Check where the window is" },
-  secondTerminal: { title: "Check for a second terminal" },
   copy: { title: "Copy a text" },
   pasteLatest: { title: "Paste the latest entry from the clipboard manager" },
   holds: { title: "Check what the clipboard offers" },
@@ -242,42 +231,6 @@ export const verbsMeta = {
 };
 
 export const verbs = {
-  async openTerminal(ctx: VerbContext) {
-    await pressBind(ctx, "Terminal");
-    await act(
-      ctx,
-      { executor: "hyprland", kind: "waitFor", payload: { window: { class: TERMINAL_CLASS } } },
-      "wait for the terminal window",
-    );
-    await settle(ctx);
-    await screenshot(ctx, "A terminal, tiled", "terminal");
-    const open = await clients(ctx);
-    return { windows: open.length, window: open[0] ? describe(open[0]) : null };
-  },
-
-  /** Makes the folder and goes there; the terminal's title names the folder once the shell is in it. */
-  async enterFolder(ctx: VerbContext, body: { folder: string }) {
-    await type(ctx, `mkdir -p ${body.folder} && cd ${body.folder}`);
-    await press(ctx, "Enter");
-    const open = await readUntil(
-      () => terminals(ctx),
-      (all) => all.some((terminal) => terminal.title.endsWith(body.folder)),
-    );
-    await settle(ctx);
-    await screenshot(ctx, `The terminal in ${body.folder}`, "terminal-in-folder");
-    return { inFolder: open.some((terminal) => terminal.title.endsWith(body.folder)) };
-  },
-
-  /** Omarchy's Terminal key opens the new terminal in the focused terminal's folder. */
-  async openAnotherTerminal(ctx: VerbContext) {
-    await pressBind(ctx, "Terminal");
-    // No window to wait for: whether one opens is the question. A second of
-    // still screen is past a terminal's start (well under a second here).
-    await settle(ctx, 1000);
-    await screenshot(ctx, "After pressing the Terminal key again", "terminal-second");
-    return { pressed: true };
-  },
-
   async fullScreen(ctx: VerbContext) {
     await pressBind(ctx, "Full screen");
     const window = await theWindow(ctx, "full screen, tiled");
@@ -326,28 +279,6 @@ export const verbs = {
           : `on workspace ${window.workspace.name}, ${describe(window)}`,
       size: `${window.size[0]}x${window.size[1]}`,
       smallerThanScreen: window.size[0] < screen.width && window.size[1] < screen.height,
-      captured,
-    };
-  },
-
-  /**
-   * How many terminals are open, and whether the newest is in the folder. A
-   * new terminal takes a moment to appear and to title itself, so this reads
-   * until both hold or a short deadline passes.
-   */
-  async secondTerminal(ctx: VerbContext, body: { folder: string }) {
-    const inFolder = (terminal: Client | undefined) =>
-      terminal !== undefined && terminal.title.endsWith(body.folder);
-    // The new terminal takes the focus, so it is the one focused last.
-    const newest = (all: Client[]) => all.find((terminal) => terminal.focusHistoryID === 0);
-    const open = await readUntil(
-      () => terminals(ctx),
-      (all) => all.length === 2 && inFolder(newest(all)),
-    );
-    const captured = await screenshot(ctx, `${open.length} terminal(s) open`, "terminals-verdict");
-    return {
-      terminals: open.length,
-      newestInFolder: open.length === 2 && inFolder(newest(open)),
       captured,
     };
   },
@@ -403,7 +334,7 @@ export const verbs = {
     await layer(ctx, "omarchy-clipboard", true);
     // Omarchy copies the entry, waits a moment and presses the paste keys.
     await settle(ctx, 1000);
-    await screenshot(ctx, "After pasting the entry into the terminal", "clipboard-pasted");
+    await screenshot(ctx, "After pasting the entry into the note", "clipboard-pasted");
     return { picked };
   },
 
@@ -418,7 +349,7 @@ export const verbs = {
       (seen) => seen === body.text,
     );
     const types = (await read(ctx, ["wl-paste", "--list-types"], "clipboard-types")).split("\n");
-    const captured = await screenshot(ctx, "The terminal after the paste", "clipboard-verdict");
+    const captured = await screenshot(ctx, "The note after the paste", "clipboard-verdict");
     return {
       offers: text === null ? `no text, only ${types.join(", ")}` : "text",
       text,

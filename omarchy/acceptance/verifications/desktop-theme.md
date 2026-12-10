@@ -6,8 +6,8 @@ aliases:
 
 # The desktop uses a theme
 
-Omarchy reports the theme as current, the menu and the theme picker are gone
-with no window left behind, and a screenshot shows the restyled desktop. The
+Omarchy reports the theme as current, the menu and the theme picker are gone,
+and a screenshot shows the restyled desktop with the Calculator on it. The
 verdict comes from Omarchy's state; the screenshot is evidence for a human.
 
 ```yaml runspec=verification
@@ -26,8 +26,8 @@ operations:
         check: The Omarchy menu is closed
       - expr: '.data.pickerOpen == false'
         check: The theme picker is closed
-      - expr: '.data.windows == 0'
-        check: No window opened along the way
+      - expr: '.data.windows == 1'
+        check: The Calculator is still the only window
       - expr: '.data.captured == true'
         check: A screenshot of the restyled desktop was kept
 ```
