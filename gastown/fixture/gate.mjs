@@ -19,7 +19,7 @@
 //   node fixture/gate.mjs --port 14180 --web http://127.0.0.1:14181 \
 //     --api-port 14182 --api-bin <hostedapi> --api-root <dir> --revision <sha>
 import { spawn } from "node:child_process";
-import { openSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, openSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -74,6 +74,7 @@ async function startApi() {
   api = spawn(args["api-bin"], ["-addr", `127.0.0.1:${args["api-port"]}`, "-root", root], {
     stdio: ["ignore", log, log],
   });
+  closeSync(log);
   writeFileSync(join(args["api-root"], "..", "api.pid"), `${api.pid}\n`);
   const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
@@ -189,13 +190,18 @@ async function release(res, body) {
   sendJson(res, 200, { released: exchange.consumedAt !== null, exchange: state.view(exchange) });
 }
 
+/** A JSON string literal that cannot close the inline script it sits in. */
+function scriptString(value) {
+  return JSON.stringify(value).replaceAll("<", "\\u003c");
+}
+
 function signInPage(next) {
   // The page a person lands on after DoltHub sign-in leaves the active
   // wasteland in localStorage; this does the same, then goes on.
   return `<!doctype html><meta charset="utf-8"><title>Signing in</title><script>
-localStorage.setItem("wl_active", ${JSON.stringify(UPSTREAM)});
+localStorage.setItem("wl_active", ${scriptString(UPSTREAM)});
 sessionStorage.removeItem("wl_impersonate");
-location.replace(${JSON.stringify(next)});
+location.replace(${scriptString(next)});
 </script>`;
 }
 

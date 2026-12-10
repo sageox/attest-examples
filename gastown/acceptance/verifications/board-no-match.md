@@ -24,6 +24,8 @@ operations:
       module: board
       verb: listing
     assert:
+      - expr: '.data.settled == true'
+        check: the screen settled
       - expr: '.data.count == 0'
         check: no job listed for a term no job contains
       - expr: '.data.says == "says no job matches the search"'

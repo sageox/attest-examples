@@ -26,7 +26,7 @@ operations:
       verb: listing
     assert:
       - expr: '.data.settled == true'
-        check: the board settled
+        check: the screen settled
       - expr: '.data.jobs == $TITLE'
         check: only this job listed once every answer arrived
 ```

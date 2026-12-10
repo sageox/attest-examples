@@ -14,7 +14,8 @@
 //   WASTELAND_REF   commit to clone from github.com/gastownhall/wasteland (default: the pinned baseline)
 //   WASTELAND_SRC   a local checkout to build instead, as it is on disk: a candidate with a fix
 //   GASTOWN_PORT    the gate's port (default 14180); the web server and API take the next two
-//   GASTOWN_STATE_DIR  where builds, logs and the run record live (default .gastown)
+//
+// Builds, logs and the run record live in .gastown/ beside this directory.
 import { spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -25,7 +26,7 @@ export const PINNED_REVISION = "d5d969ec5be2579af2dc59e705bb9669bd695421";
 const REPOSITORY = "https://github.com/gastownhall/wasteland";
 
 const EXAMPLE = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const STATE = resolve(EXAMPLE, process.env.GASTOWN_STATE_DIR || ".gastown");
+const STATE = join(EXAMPLE, ".gastown");
 const RUN = join(STATE, "run");
 const RECORD = join(RUN, "fixture.json");
 const GATE_PORT = Number(process.env.GASTOWN_PORT || 14180);

@@ -23,6 +23,8 @@ operations:
       module: board
       verb: listing
     assert:
+      - expr: '.data.settled == true'
+        check: the screen settled
       - expr: '.data.count == 0'
         check: an empty board
       - expr: '.data.says == "invites the first post"'

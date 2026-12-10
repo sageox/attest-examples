@@ -23,6 +23,8 @@ operations:
       module: board
       verb: listing
     assert:
+      - expr: '.data.settled == true'
+        check: the screen settled
       - expr: '.data.statusFilter == $STATUS'
         check: the status filter to show the status chosen last
 ```

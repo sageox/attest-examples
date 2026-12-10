@@ -62,12 +62,20 @@ if (!existsSync(FIXTURE)) {
 }
 const fixture = JSON.parse(readFileSync(FIXTURE, "utf8"));
 const extra = process.argv.slice(2);
+// One fixture serves every scenario, and each scenario starts by resetting
+// it, so two at once would erase each other's setup.
+const sessionsArg = extra.findIndex((arg) => arg.startsWith("--sessions"));
+if (sessionsArg >= 0) {
+  const value = extra[sessionsArg].includes("=") ? extra[sessionsArg].split("=")[1] : extra[sessionsArg + 1];
+  if (value !== "1") {
+    console.error("test: scenarios share one fixture and run one at a time; --sessions must be 1");
+    process.exit(1);
+  }
+}
 
 let { code } = await attest(["compile", "--strict"]);
 if (code === 0) {
-  // One fixture serves every scenario, and each scenario starts by resetting
-  // it, so scenarios run one at a time.
-  const sessions = extra.some((arg) => arg.startsWith("--sessions")) ? [] : ["--sessions", "1"];
+  const sessions = sessionsArg >= 0 ? [] : ["--sessions", "1"];
   const run = await attest(["exec", ...sessions, ...extra]);
   code = run.code;
   const produced = runIds(run.output);

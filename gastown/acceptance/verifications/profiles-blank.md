@@ -25,7 +25,7 @@ operations:
       verb: results
     assert:
       - expr: '.data.settled == true'
-        check: the profile search settled
+        check: the screen settled
       - expr: '.data.field == ""'
         check: an empty search field
       - expr: '.data.listed == "no one"'

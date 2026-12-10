@@ -24,6 +24,8 @@ operations:
       module: profiles
       verb: results
     assert:
+      - expr: '.data.settled == true'
+        check: the screen settled
       - expr: '.data.listed == $HANDLE'
         check: the lookup to list this profile
 ```
