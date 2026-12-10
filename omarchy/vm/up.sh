@@ -21,7 +21,14 @@ base=${BASE_DIR:-$cache/$version}
 for tool in qemu-system-aarch64 qemu-img ssh; do
   command -v "$tool" >/dev/null || { echo "up: $tool is missing: brew install qemu" >&2; exit 1; }
 done
-if [[ -f $base/base.qcow2 && -f $base/vars.fd && -f $base/id_ed25519 ]]; then
+if [[ -e $base/base.qcow2 ]]; then
+  # build-base-image.sh makes the disk read-only as its last step, after
+  # provisioning and a clean poweroff. A writable disk is a build that stopped
+  # part-way, and must not be booted as if it were the image.
+  if [[ -w $base/base.qcow2 ]]; then
+    echo "up: $base holds a build that did not finish (its shots/ show where it stopped); remove it and run up again" >&2
+    exit 1
+  fi
   echo "up: base image ready at $base"
   exit 0
 fi

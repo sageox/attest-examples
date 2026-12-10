@@ -63,10 +63,10 @@ npm run down
 
 | Script | What it does |
 |---|---|
-| `up` | Checks for an Apple Silicon Mac and QEMU. With a base image in `~/.cache/attest-omarchy/omarchy-4.6.0-aarch64/` it stops there. Without one it downloads the Omarchy ISO (or uses `OMARCHY_ISO`), checks its SHA-256 and runs [`vm/build-base-image.sh`](vm/build-base-image.sh). It starts no VM. |
+| `up` | Checks for an Apple Silicon Mac and QEMU. With a base image in `~/.cache/attest-omarchy/omarchy-4.6.0-aarch64/` it stops there. Without one it downloads the Omarchy ISO (or uses `OMARCHY_ISO`), checks its SHA-256 and runs [`vm/build-base-image.sh`](vm/build-base-image.sh). A build that stopped part-way is reported, not used. It starts no VM. |
 | `test` | `attest compile --strict`, then `attest exec` with your arguments. Each session boots a throwaway overlay of the base image and deletes it when the session ends; the base image is never written. Exits with Attest's code and writes the run id to `.attest/last-test.json`. |
 | `export` | Freezes the run of the last `test` (or the run ids you name) under `.attest/exports/` and prints one directory per line. |
-| `down` | Stops the VMs of a run that was killed and deletes their temporary directories. The base image stays; delete its directory to rebuild it. |
+| `down` | Stops the VMs of a run that was killed and deletes their temporary directories. It also stops a run still in progress. The base image stays; delete its directory to rebuild it. |
 | `check` | Static: `tsc`, `attest compile --strict`, and the unit tests of the theme driver and the export list. Runs on Linux. |
 
 | Knob | Default | Meaning |

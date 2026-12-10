@@ -18,6 +18,8 @@ base=$(cd -- "$1" && pwd)
 mkdir -p "$2"
 run=$(cd -- "$2" && pwd)
 [[ -f $base/base.qcow2 && -f $base/vars.fd && -f $base/id_ed25519 ]] || { echo "boot-overlay: $base is not a base image directory" >&2; exit 1; }
+# The build makes the disk read-only as its last step (see up.sh).
+[[ ! -w $base/base.qcow2 ]] || { echo "boot-overlay: the base image build in $base did not finish" >&2; exit 1; }
 qemu_share=$(cd -- "$(dirname -- "$(command -v qemu-system-aarch64)")/../share/qemu" && pwd)
 
 # QMP's socket path must stay under macOS's 104-byte unix socket limit, so it

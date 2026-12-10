@@ -38,19 +38,23 @@ trap stop_vms EXIT
 
 started=$(date +%s)
 cd -- "$project"
-mkdir -p .attest/runs
+mkdir -p .attest
 # Written empty first: if this script dies, an earlier test's runs must not
 # be taken for this one's.
 echo '{"runs": []}' >.attest/last-test.json
-# shellcheck disable=SC2012 # run directory names have no spaces or newlines
-before=$(ls .attest/runs)
 echo "run-omarchy: attest exec $*" >&2
+# attest's output is copied to a file to read this run's id from. That makes
+# its stdout a pipe, and attest skips its live dashboard without a terminal,
+# so ask for the dashboard when a person is watching.
+serve=
+[[ -t 1 && " $* " != *" --serve "* && " $* " != *" --no-serve "* ]] && serve=1
 status=0
-"$attest" compile --strict >&2 && "$attest" exec "$@" || status=$?
+# shellcheck disable=SC2086 # ${serve:+--serve} is one word or none
+"$attest" compile --strict >&2 && "$attest" exec "$@" ${serve:+--serve} | tee "$OMARCHY_VM_ROOT/exec.out" || status=$?
 
-# The run this invocation produced is the directory that was not there before.
-# shellcheck disable=SC2010,SC2012 # as above
-latest=$(ls .attest/runs | grep -vxF -e "$before" | head -1 || true)
+# The id attest printed, not the newest directory under .attest/runs: another
+# test running beside this one writes its run there too.
+latest=$(sed -n 's/^run \(run_[A-Za-z0-9_-]*\): started$/\1/p' "$OMARCHY_VM_ROOT/exec.out" 2>/dev/null | head -1 || true)
 if [[ -n $latest ]]; then
   echo "{\"runs\": [\"$latest\"]}" >.attest/last-test.json
   echo "run-omarchy: run at $project/.attest/runs/$latest ($(( $(date +%s) - started )) s)" >&2
