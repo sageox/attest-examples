@@ -1,0 +1,5 @@
+# Dependencies, run evidence, compiled plans and the fixture's builds are generated, never committed.
+node_modules/
+.attest/
+acceptance/compiled/
+.gastown/
