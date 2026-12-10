@@ -48,7 +48,6 @@ pnpm report                     # HTML report, a screenshot per step
 | Databases: each of six engines is reachable from an app at its internal URL | 1 outline, 6 rows |
 | Deployment logs: read through to the end, failure names the missing image | 2 |
 | Team: a member is refused by the server until granted, invitations, API keys | 6, one outline of 5 rows |
-| Server: Traefik restart and reload keep domains answering | 2 |
 
 `pnpm compile` prints the current totals. The scenarios are written against Dokploy v0.31.4's screens. Every `@pending` scenario is a specified intent waiting for its steps.
 

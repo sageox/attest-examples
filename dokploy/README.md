@@ -19,8 +19,8 @@ flowchart LR
 
 | | |
 |---|---|
-| Runnable scenarios | 37: first run, applications, domains, Compose, databases, deployment logs, team and permissions, Traefik |
-| Specified, not yet runnable | 203 `@pending` scenarios: what a user does, waiting for their steps |
+| Runnable scenarios | 35: first run, applications, domains, Compose, databases, deployment logs, team and permissions |
+| Specified, not yet runnable | 205 `@pending` scenarios: what a user does, waiting for their steps |
 | Dokploy release | v0.31.4 by default; `DOKPLOY_VERSION=<tag>` pins another |
 
 [`e2e/README.md`](e2e/README.md) lists the areas and explains the fixture.
@@ -42,7 +42,7 @@ From the repository root:
 ```bash
 ./example dokploy check     # type check, lint, compile; no Docker
 ./example dokploy up        # four isolated Dokploy instances, about 5 min cold
-./example dokploy test      # compile and run the 37 scenarios
+./example dokploy test      # compile and run the 35 scenarios
 ./example dokploy export    # freeze the runs of that test
 ./example dokploy down      # remove the instances
 ```
