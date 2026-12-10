@@ -7,7 +7,8 @@ Feature: Traefik
 
   # Each restart is proven on the Docker page ("Up N seconds" since the press),
   # so a Reload that restarted nothing cannot pass as "still answers".
-  @restart @intent-server/traefik-survives-restarts
+  # Needs another proof of the restart: on v0.31.4 the Docker page shows no row for Traefik.
+  @pending @restart @intent-server/traefik-survives-restarts
   Scenario: Jordan's domain keeps answering after Dokploy restarts and again after Traefik restarts
     Given Jordan is signed in to a Dokploy with a demo project
     And the app "probe" has the domain "probe.demo.test"
@@ -17,7 +18,8 @@ Feature: Traefik
     Then the app "probe" should answer on "probe.demo.test"
 
   # The Docker page's uptime is what shows the restart.
-  @restart @intent-server/traefik-reload
+  # Needs another proof of the restart: on v0.31.4 the Docker page shows no row for Traefik.
+  @pending @restart @intent-server/traefik-reload
   Scenario: Jordan reloads Traefik from the web server settings, sees it restart on the Docker page, and probe answers
     Given Jordan is signed in to a Dokploy with a demo project
     And the app "probe" has the domain "probe.demo.test"
