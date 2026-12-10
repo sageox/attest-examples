@@ -53,6 +53,10 @@ export async function saveNote(ctx: VerbContext): Promise<boolean> {
 const clipboardText = (ctx: VerbContext) =>
   inDesktop(ctx, ["wl-paste", "--no-newline", "--type", "text"], "clipboard").catch(() => null);
 
+// Prints the note between brackets, so its own whitespace survives a read
+// that trims its output. A file that is not there prints "[]".
+export const READ_NOTE = 'printf "["; cat -- "$HOME/$1" 2>/dev/null; printf "]"';
+
 export const verbsMeta = {
   open: { title: "Open an app with its keybinding" },
   openNote: { title: "Open a note in Write" },
@@ -121,12 +125,17 @@ export const verbs = {
 
   /**
    * The verdict on what reached the note: the file Write saved, read from the
-   * VM's disk. A file that is not there reads as empty.
+   * VM's disk. A file that is not there reads as empty. The text is compared
+   * whole, indentation and trailing spaces included; only the one newline an
+   * editor ends a file with is left out.
    */
   async noteSays(ctx: VerbContext, body: { file: string; text: string }) {
     const says = await readUntil(
-      // The name is an argument of the script, never part of it.
-      () => inDesktop(ctx, ["sh", "-c", 'cat -- "$HOME/$1" 2>/dev/null || true', "read", body.file], "read-note"),
+      async () =>
+        // The name is an argument of the script, never part of it.
+        (await inDesktop(ctx, ["sh", "-c", READ_NOTE, "read", body.file], "read-note"))
+          .slice(1, -1)
+          .replace(/\n$/, ""),
       (text) => text === body.text,
     );
     const captured = await screenshot(ctx, "Ada's note", "note");

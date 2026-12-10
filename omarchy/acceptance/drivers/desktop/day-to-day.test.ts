@@ -5,7 +5,7 @@
 // must not cost real time.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VerbContext } from "@sageox/attest";
-import { verbs as apps } from "./apps.js";
+import { READ_NOTE, verbs as apps } from "./apps.js";
 import { backgroundName, verbs as background } from "./background.js";
 import { imageSize, verbs as capture } from "./capture.js";
 import { parseWindows, verbs as desk } from "./desk.js";
@@ -189,6 +189,19 @@ describe("apps driver", () => {
     await expect(apps.open(ctx, { app: "Paint" })).rejects.toThrow('no keybinding known for "Paint"');
   });
 
+  it("readsTheNoteWithItsIndentationAndTrailingSpace", async () => {
+    const { ctx } = scriptedDesktop({ commands: { [READ_NOTE]: () => "[  Hello \n]" } });
+    expect(await settled(apps.noteSays(ctx, { file: "note.md", text: "  Hello " }))).toEqual({
+      says: "  Hello ",
+      captured: true,
+    });
+  });
+
+  it("readsAMissingNoteAsEmpty", async () => {
+    const { ctx } = scriptedDesktop({ commands: { [READ_NOTE]: () => "[]" } });
+    expect(await settled(apps.noteSays(ctx, { file: "note.md", text: "" }))).toMatchObject({ says: "" });
+  });
+
   it("reportsNoWindowOpenedWhenTheKeyStartedNothing", async () => {
     const { ctx, desktop } = scriptedDesktop({});
     const running = apps.open(ctx, { app: "Files" });
@@ -301,6 +314,11 @@ describe("notifications driver", () => {
     const { ctx, desktop } = counting([2, 2, 4]);
     expect(await settled(notifications.openHistory(ctx))).toEqual({ added: 2 });
     expect(desktop.pressed).toEqual(["Open notification history"]);
+  });
+
+  it("reportsNothingAddedWhenASecondOpenLeavesTheSameCards", async () => {
+    const { ctx } = counting([2]);
+    expect(await settled(notifications.openHistory(ctx))).toEqual({ added: 0 });
   });
 
   it("reportsCardsStillOnScreenWhenTheyNeverTimeOut", async () => {

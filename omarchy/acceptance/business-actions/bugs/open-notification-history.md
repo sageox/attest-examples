@@ -2,7 +2,6 @@
 aliases:
   primary:
     - "{persona} opens the notification history"
-    - "{persona} opens the notification history again"
 ---
 
 # Open the notification history
