@@ -4,6 +4,11 @@
     "sageox_team": "https://sageox.ai/team/dokploy",
     "sageox_repo_id": "repo_01a20416-1ad2-76e1-b6df-3fd68a4a096d"
   },
+  "gastown-wasteland": {
+    "tests": "gastownhall/wasteland",
+    "sageox_team": "https://sageox.ai/team/team_lo65btqo73",
+    "sageox_repo_id": "repo_01a25ef8-32a8-7b3e-9f8d-647dbb13f0a4"
+  },
   "homeassistant": {
     "tests": "home-assistant/core",
     "sageox_team": "https://sageox.ai/team/homeassistant",

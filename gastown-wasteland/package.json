@@ -1,0 +1,27 @@
+{
+  "name": "attest-example-gastown-wasteland",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "up": "node fixture/fixture.mjs up",
+    "down": "node fixture/fixture.mjs down",
+    "status": "node fixture/fixture.mjs status",
+    "check": "tsc && attest compile --strict && node --test \"fixture/*.test.mjs\" \"scripts/*.test.mjs\"",
+    "test": "node scripts/run-tests.mjs",
+    "export": "node scripts/export-run.mjs",
+    "compile": "attest compile --strict",
+    "report": "attest report",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@sageox/attest": "0.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^7.0.2"
+  }
+}

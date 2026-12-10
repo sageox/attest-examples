@@ -6,6 +6,7 @@ Worked examples of [SageOx Attest](https://github.com/sageox/attest): behavior s
 | Example | Tests | Reports | Run |
 |---|---|---|---|
 | [`dokploy`](dokploy/) | [Dokploy/dokploy](https://github.com/Dokploy/dokploy) | [sageox.ai/team/dokploy](https://sageox.ai/team/dokploy) | `./example dokploy all` |
+| [`gastown-wasteland`](gastown-wasteland/) | [gastownhall/wasteland](https://github.com/gastownhall/wasteland) | [sageox.ai/team/team_lo65btqo73](https://sageox.ai/team/team_lo65btqo73) | `./example gastown-wasteland all` |
 | [`homeassistant`](homeassistant/) | [home-assistant/core](https://github.com/home-assistant/core) | [sageox.ai/team/homeassistant](https://sageox.ai/team/homeassistant) | `./example homeassistant all` |
 | [`omarchy`](omarchy/) | [omacom/omarchy](https://github.com/omacom/omarchy) | [sageox.ai/team/team_sm69io975b](https://sageox.ai/team/team_sm69io975b) | `./example omarchy all` |
 <!-- examples:end -->
