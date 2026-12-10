@@ -51,15 +51,17 @@ export const verbs = {
 
   /**
    * Presses "Swap window to the left" or "... right" and waits for Hyprland
-   * to report the focused window at a new position. Reports the side it left
+   * to report that same window at a new position. Reports the side it left
    * and the side it reached; a swap that did nothing reports the same side.
+   * The window is followed by its address: a key that only moved focus to the
+   * neighbour would otherwise read as a swap.
    */
   async swap(ctx: VerbContext, body: { direction: string }) {
     const before = await focusedWindow(ctx);
     const from = sideOf(before, await windows(ctx));
     await pressBind(ctx, `Swap window to the ${body.direction}`);
     const after = await readUntil(
-      () => focusedWindow(ctx),
+      async () => (await windows(ctx)).find((w) => w.address === before?.address) ?? null,
       (now) => now?.at[0] !== before?.at[0],
     );
     // Tiles slide to their new places; the picture should show them arrived.
@@ -129,9 +131,10 @@ export const verbs = {
     const bar = state.layers.find((l) => l.namespace === "omarchy-bar");
     const captured = await screenshot(ctx, "The focused window", "desktop");
     if (focused === null || monitor === undefined || bar === undefined)
-      return { fullScreen: null, coversScreen: null, belowBar: null, captured };
+      return { fullScreen: null, floating: null, coversScreen: null, belowBar: null, captured };
     return {
       fullScreen: focused.fullscreen !== 0,
+      floating: focused.floating,
       coversScreen:
         focused.at[0] === monitor.x &&
         focused.at[1] === monitor.y &&

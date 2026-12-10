@@ -169,6 +169,16 @@ describe("windows driver: which side the focused window is on", () => {
     expect(desktop.pressed).toEqual(["Swap window to the left"]);
   });
 
+  it("reportsTheSameSideWhenTheKeyOnlyMovedFocusToTheNeighbour", async () => {
+    const clients = [client("0xb", { at: [967, 38] }), client("0xa")];
+    const { ctx } = scriptedDesktop({
+      clients,
+      // The first client is the focused one: focus moves left, no tile moves.
+      onPress: () => clients.reverse(),
+    });
+    expect(await settled(windows.swap(ctx, { direction: "left" }))).toEqual({ from: "right", to: "right" });
+  });
+
   it("reportsBothSidesWhenTheSwapLands", async () => {
     const clients = [client("0xb", { at: [967, 38] }), client("0xa")];
     const { ctx } = scriptedDesktop({
@@ -187,9 +197,20 @@ describe("windows driver: focusedFrame", () => {
     const tiled = scriptedDesktop({ clients: [client("0xa")], layers: [bar(0)] });
     expect(await settled(windows.focusedFrame(tiled.ctx))).toEqual({
       fullScreen: false,
+      floating: false,
       coversScreen: false,
       belowBar: true,
       captured: true,
+    });
+    // Out of full screen but floating: below the bar, yet not back in a tile.
+    const floating = scriptedDesktop({
+      clients: [client("0xa", { at: [200, 200], size: [800, 500], floating: true })],
+      layers: [bar(0)],
+    });
+    expect(await settled(windows.focusedFrame(floating.ctx))).toMatchObject({
+      fullScreen: false,
+      floating: true,
+      belowBar: true,
     });
     const full = scriptedDesktop({
       clients: [client("0xa", { at: [0, 0], size: [1920, 1080], fullscreen: 2 })],
@@ -197,6 +218,7 @@ describe("windows driver: focusedFrame", () => {
     });
     expect(await settled(windows.focusedFrame(full.ctx))).toEqual({
       fullScreen: true,
+      floating: false,
       coversScreen: true,
       belowBar: false,
       captured: true,

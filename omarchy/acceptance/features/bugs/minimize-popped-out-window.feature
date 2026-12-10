@@ -11,6 +11,6 @@ Feature: Minimizing a window to the dock
   Scenario: Ada minimizes a popped-out window to the dock
     Given Ada is at a fresh Omarchy desktop
     And Ada has one tiled terminal open
-    When Ada pops the window out
-    And Ada minimizes the window to the dock
+    And Ada has popped the window out
+    When Ada minimizes the window to the dock
     Then Ada's window is in the dock

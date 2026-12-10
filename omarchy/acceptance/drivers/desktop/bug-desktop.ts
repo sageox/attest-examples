@@ -290,7 +290,10 @@ export const verbs = {
     await pressBind(ctx, "Pop window out (float & pin)");
     await settle(ctx, 500);
     await screenshot(ctx, 'After "Pop window out"', "window-pop-out");
-    return { pressed: true };
+    // What the key did, for a scenario that needs the pop-out to have worked
+    // before its next step means anything.
+    const open = await clients(ctx);
+    return { pressed: true, window: open[0] ? describe(open[0]) : null };
   },
 
   async minimize(ctx: VerbContext) {
