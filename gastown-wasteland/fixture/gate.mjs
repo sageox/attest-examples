@@ -5,7 +5,8 @@
 //
 //   GET  /__attest/health               the gate answers, and which revision it fronts
 //   POST /__attest/reset                a new hosted API process (empty caches, fresh DoltHub double), and forget holds, profiles, exchanges
-//   POST /__attest/seed                 {jobs, profiles}: rows through /__test/seed, profiles kept here
+//   POST /__attest/seed                 {jobs, profiles}: rows through /__test/seed (merged: false puts a
+//                                       job on its poster's fork branch only), profiles kept here
 //   GET  /__attest/sign-in?as=&next=    a session for that actor through /__test/session, then `next`
 //   POST /__attest/hold                 {method, path, query}: hold the next matching response
 //   POST /__attest/release              {hold}: send that response, answer once the browser has it

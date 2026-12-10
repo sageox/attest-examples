@@ -24,6 +24,8 @@ operations:
       jobs: [{ title: $TITLE, status: open, description: "" }]
       profiles: []
     assert:
+      - expr: '.status == "completed"'
+        check: the fixture started a fresh Wasteland and seeded it
       - expr: '.data.revision != ""'
         check: the fixture names the Wasteland revision it runs
   - call:

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-**This directory holds five plain-language browser scenarios of Wasteland's web UI, each a `@bug` scenario with a `@control` beside it, run against Wasteland's own e2e servers built from a pinned commit.** Read [README.md](README.md) first, then [BUGS.md](BUGS.md).
+**This directory holds six plain-language `@bug` browser scenarios of Wasteland's web UI, each with a `@control` beside it, run against Wasteland's own e2e servers built from a pinned commit.** Read [README.md](README.md) first, then [BUGS.md](BUGS.md).
 
 ## Rules
 
@@ -13,7 +13,7 @@
 
 ## Adding a scenario
 
-1. Write the user's intent in `acceptance/features/`, with a `@control` that differs from the `@bug` scenario in one thing.
+1. Write the user's intent in `acceptance/features/`, with a `@control` that differs from the `@bug` scenario in one thing. The two share a tag; an existing control can serve if it carries the new tag too.
 2. Reuse an existing step phrase before writing a new business action or verification.
-3. Add the verb to `acceptance/drivers/web/<area>.ts`; shared helpers live in `ui.ts`.
+3. Add the verb to `acceptance/drivers/web/<area>.ts`; shared helpers live in `ui.ts`. When a step has checks, Attest lets them alone decide, even if the call threw, so a check like `.data.x != ""` passes on a failed call. Add `.status == "completed"` to any step whose checks could hold on missing data.
 4. Prove it: `npm run check`, then `npm run up` and `npm test -- --tag @<pair>` twice. Name the run IDs.

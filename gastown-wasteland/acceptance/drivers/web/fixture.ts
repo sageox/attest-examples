@@ -1,4 +1,4 @@
-import type { JsonObject, VerbContext } from "@sageox/attest";
+import type { VerbContext } from "@sageox/attest";
 
 import { control, goto, jobId, origin, waitFor, waitForPath } from "./ui.js";
 
@@ -6,10 +6,12 @@ import { control, goto, jobId, origin, waitFor, waitForPath } from "./ui.js";
 // empty DoltHub double (fixture/gate.mjs), seeds only what it names, and signs
 // in as one of the hosted test server's actors.
 
-interface JobSeed extends JsonObject {
+interface JobSeed {
   title: string;
   status: string;
   description: string;
+  /** false: posted but not merged, so only on Alice's fork branch, with an open pull request. Absent: merged. */
+  merged?: boolean;
 }
 
 const PROFILES: Record<string, string> = { alice: "Alice", bob: "Bob", charlie: "Charlie" };
@@ -19,6 +21,7 @@ export const verbs = {
    * A fresh Wasteland holding exactly these jobs, posted by Alice, in the
    * order given: the first gets priority 1, the next 2, so the board, which
    * sorts by priority, lists them in that order. Claimed jobs are Charlie's.
+   * A job with `merged: false` is on Alice's fork branch only (fixture/gate-core.mjs).
    */
   async prepare(ctx: VerbContext, body: { jobs: JobSeed[]; profiles: string[] }) {
     const health = await control<{ revision: string }>(ctx, "GET", "/__attest/health");
@@ -31,6 +34,7 @@ export const verbs = {
       priority: index + 1,
       postedBy: "alice",
       claimedBy: job.status === "open" ? null : "charlie",
+      merged: job.merged !== false,
     }));
     const profiles = body.profiles.map((handle) => ({ handle, display_name: PROFILES[handle] ?? handle }));
     const seeded = await control<{ jobs: string[]; profiles: string[] }>(ctx, "POST", "/__attest/seed", {

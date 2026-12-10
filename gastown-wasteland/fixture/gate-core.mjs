@@ -42,13 +42,48 @@ export function jobInsert(job) {
   );
 }
 
-/** The body of the hosted e2e API's `POST /__test/seed` for these jobs. */
+/** The fork branch Wasteland's PR mode writes a rig's change to (commons.BranchName). */
+export function branchName(rig, id) {
+  return `wl/${rig}/${id}`;
+}
+
+/**
+ * The body of the hosted e2e API's `POST /__test/seed` for these jobs.
+ *
+ * A job is merged unless it says `merged: false`: its row goes on main, in the
+ * upstream and in every fork. An unmerged job is what a post leaves in PR
+ * mode: the row only on the poster's fork branch `wl/<rig>/<id>`, and an open
+ * pull request from that branch to the upstream, titled as Wasteland titles it.
+ */
 export function seedRequest(jobs) {
-  const mainSql = jobs.map(jobInsert);
+  const merged = jobs.filter((job) => job.merged !== false);
+  const unmerged = jobs.filter((job) => job.merged === false);
+  const mainSql = merged.map(jobInsert);
   const [owner, db] = UPSTREAM.split("/");
-  return {
-    repositories: [owner, ...ACTORS].map((repoOwner) => ({ owner: repoOwner, db, main_sql: mainSql })),
-  };
+  const poster = (job) => job.postedBy ?? "alice";
+  for (const job of unmerged) {
+    if (!ACTORS.includes(poster(job))) throw new Error(`unmerged job ${job.id} needs a poster with a fork, got "${poster(job)}"`);
+  }
+  const repositories = [owner, ...ACTORS].map((repoOwner) => {
+    const branches = unmerged
+      .filter((job) => poster(job) === repoOwner)
+      .map((job) => ({ name: branchName(repoOwner, job.id), sql: [jobInsert(job)] }));
+    return {
+      owner: repoOwner,
+      db,
+      ...(mainSql.length > 0 ? { main_sql: mainSql } : {}),
+      ...(branches.length > 0 ? { branches } : {}),
+    };
+  });
+  const prs = unmerged.map((job) => ({
+    upstream_owner: owner,
+    upstream_db: db,
+    from_owner: poster(job),
+    from_branch: branchName(poster(job), job.id),
+    author: poster(job),
+    title: `[wl] ${job.title}`,
+  }));
+  return { repositories, ...(prs.length > 0 ? { prs } : {}) };
 }
 
 /**

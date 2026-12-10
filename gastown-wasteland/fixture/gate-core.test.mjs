@@ -77,3 +77,30 @@ test("seeded jobs go to the upstream and to every actor's fork, quoted", () => {
   assert.match(jobInsert({ id: "w-y", title: "Open" }), /NULL, 'open'/);
   assert.throws(() => jobInsert({ id: "x'; DROP", title: "t" }), /w-name/);
 });
+
+test("an unmerged job is only on its poster's fork branch, with an open pull request, as a PR-mode post leaves it", () => {
+  const seed = seedRequest([
+    { id: "w-merged", title: "On the board", status: "open" },
+    { id: "w-new", title: "Just posted", status: "open", merged: false },
+  ]);
+  for (const repo of seed.repositories) {
+    assert.equal(repo.main_sql.length, 1, `${repo.owner} main holds only the merged job`);
+    assert.doesNotMatch(repo.main_sql[0], /w-new/);
+  }
+  const alice = seed.repositories.find((r) => r.owner === "alice");
+  assert.deepEqual(alice.branches.map((b) => b.name), ["wl/alice/w-new"]);
+  assert.match(alice.branches[0].sql[0], /'w-new', 'Just posted'/);
+  assert.equal(seed.repositories.filter((r) => r.branches).length, 1, "no other repository gets a branch");
+  assert.deepEqual(seed.prs, [
+    {
+      upstream_owner: "e2e",
+      upstream_db: "wl-commons",
+      from_owner: "alice",
+      from_branch: "wl/alice/w-new",
+      author: "alice",
+      title: "[wl] Just posted",
+    },
+  ]);
+  assert.equal(seedRequest([{ id: "w-x", title: "x" }]).prs, undefined, "no pull requests when every job is merged");
+  assert.throws(() => seedRequest([{ id: "w-x", title: "x", merged: false, postedBy: "e2e" }]), /fork/);
+});
