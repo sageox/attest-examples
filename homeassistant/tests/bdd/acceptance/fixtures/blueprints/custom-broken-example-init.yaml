@@ -1,0 +1,24 @@
+# Served to Home Assistant by ha/blueprint-server.py and saved as
+# custom_components/bdd_broken_example/__init__.py by the Downloader
+# integration (drivers/web/system-restart.ts). Synthetic test data.
+"""Broken example: a custom integration that fails every time it starts.
+
+Synthetic test data for the safe-mode BDD scenario. Setting it up always
+raises, so Home Assistant reports it failed. Deleting it from Settings
+removes these files too, so nothing is left behind.
+"""
+
+from pathlib import Path
+import shutil
+
+DOMAIN = "bdd_broken_example"
+
+
+async def async_setup_entry(hass, entry):
+    raise RuntimeError("Broken example is broken on purpose")
+
+
+async def async_remove_entry(hass, entry):
+    here = Path(__file__).parent
+    if here.name == DOMAIN and here.parent.name == "custom_components":
+        await hass.async_add_executor_job(shutil.rmtree, here)

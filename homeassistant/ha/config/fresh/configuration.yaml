@@ -1,0 +1,7 @@
+# A never-onboarded Home Assistant: the stock default config, nothing else.
+# Mirrors what HA writes on first boot, so onboarding sees a real new install.
+default_config:
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml

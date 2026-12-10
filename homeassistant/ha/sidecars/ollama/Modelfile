@@ -1,0 +1,8 @@
+# "home-helper": the model the AI scenarios pick in Home Assistant's Ollama
+# integration. A small tool-calling model, made repeatable: temperature 0 and a
+# fixed seed, so the same question gets the same tool calls on every run.
+# Scenarios still assert only what Home Assistant does (which assistant
+# answered, which tools it called, the device that changed), never wording.
+FROM qwen3:1.7b
+PARAMETER temperature 0
+PARAMETER seed 42

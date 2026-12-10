@@ -1,0 +1,34 @@
+{
+  "name": "attest-example-homeassistant",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "up": "scripts/ha.sh up",
+    "up:os": "scripts/haos.sh up",
+    "down": "scripts/ha.sh down",
+    "check": "tsc -p tests/bdd && attest compile --app tests/bdd --strict",
+    "test": "node scripts/bdd.mjs",
+    "export": "node scripts/export-run.mjs",
+    "ha:up": "scripts/ha.sh up",
+    "ha:down": "scripts/ha.sh down",
+    "ha:reset": "scripts/ha.sh reset",
+    "ha:status": "scripts/ha.sh status",
+    "compile": "attest compile --app tests/bdd --strict",
+    "verify": "attest verify --app tests/bdd",
+    "bdd": "node scripts/bdd.mjs",
+    "report": "attest report --app tests/bdd",
+    "typecheck": "tsc -p tests/bdd",
+    "test:scripts": "node --test scripts/"
+  },
+  "dependencies": {
+    "@sageox/attest": "^0.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^7.0.2"
+  }
+}

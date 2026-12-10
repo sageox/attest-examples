@@ -1,0 +1,26 @@
+# Served to Home Assistant by ha/blueprint-server.py, and saved over
+# configuration.yaml by the Downloader integration (drivers/web/config-access.ts)
+# on a newly set-up instance: ha/config/fresh/configuration.yaml,
+# plus trusted networks listed BEFORE the homeassistant provider.
+# Synthetic test data. Keep the rest identical to ha/config/fresh/configuration.yaml.
+default_config:
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+homeassistant:
+  auth_providers:
+    # The home network: every private range, so the browser counts as at
+    # home whichever address the container sees it from.
+    - type: trusted_networks
+      trusted_networks:
+        - 10.0.0.0/8
+        - 172.16.0.0/12
+        - 192.168.0.0/16
+        - 127.0.0.1
+        - ::1
+        - fd00::/8
+      allow_bypass_login: true
+    - type: homeassistant
+

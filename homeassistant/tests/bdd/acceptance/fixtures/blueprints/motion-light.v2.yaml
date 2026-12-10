@@ -1,0 +1,45 @@
+# Version 2 of motion-light.yaml, served for ...motion-light.<tag>.yaml?version=2:
+# the author's update adds turning the light off once motion stops.
+blueprint:
+  name: Light on motion
+  description: Turns a light on when a motion sensor detects movement, and off again once it stops.
+  domain: automation
+  input:
+    motion_sensor:
+      name: Motion sensor
+      selector:
+        entity:
+          filter:
+            domain: binary_sensor
+    light:
+      name: Light
+      selector:
+        entity:
+          filter:
+            domain: light
+    wait_after_motion:
+      name: Wait after motion stops
+      default: 120
+      selector:
+        number:
+          min: 0
+          max: 3600
+          unit_of_measurement: seconds
+mode: restart
+triggers:
+  - trigger: state
+    entity_id: !input motion_sensor
+    to: "on"
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: !input light
+  - wait_for_trigger:
+      - trigger: state
+        entity_id: !input motion_sensor
+        to: "off"
+  - delay:
+      seconds: !input wait_after_motion
+  - action: light.turn_off
+    target:
+      entity_id: !input light

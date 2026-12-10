@@ -1,0 +1,315 @@
+# Home Assistant under test: disposable instances, one kind per fixture slot.
+#
+# Why separate kinds: scenarios run concurrently, and a scenario that completes
+# onboarding destroys the "never set up" state another scenario may be reading.
+# Each slot therefore has exactly one kind of tenant:
+#   fresh       never onboarded; read-only visits only (nothing may onboard it)
+#   onboarding  never onboarded; each scenario that onboards holds one alone
+#   ready       onboarded over REST by scripts/ha.sh, demo devices loaded
+# This file defines the first instance of each kind. scripts/ha.sh generates
+# the rest (onboarding-2, ready-2, ...) from these services into
+# .ha/<project>/compose.pool.yaml, and tests/bdd/instance-pool.ts hands one of
+# each kind to every running scenario.
+#
+# State lives in Docker volumes, never host bind mounts: `scripts/ha.sh down`
+# removes them, so every `up` after a `down` boots a clean instance.
+#
+# Drive this through scripts/ha.sh, which sets the project name and env.
+
+x-home-assistant: &home-assistant
+  # Override HA_VERSION to replay a regression on the broken and fixed release.
+  image: ghcr.io/home-assistant/home-assistant:${HA_VERSION:?set HA_VERSION (scripts/ha.sh does)}
+  restart: "no"
+  # Seed the config dir from a read-only template before HA's own /init runs.
+  # `cp -n` never overwrites, so a restart keeps whatever HA wrote since. The
+  # automation/script/scene files must exist and be writable: the UI editors
+  # save into them, and `!include` of a missing file fails config validation.
+  # -R because the image's busybox cp skips a directory (www/) and exits 1
+  # without it, which would stop /init from ever running.
+  entrypoint: ["/bin/sh", "-c", "cp -Rn /seed/* /config/ && exec /init"]
+  environment:
+    TZ: Etc/UTC
+  healthcheck:
+    # /manifest.json is served without auth once the HTTP server is up.
+    test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8123/manifest.json"]
+    interval: 3s
+    timeout: 3s
+    retries: 100
+    start_period: 10s
+
+services:
+  fresh:
+    <<: *home-assistant
+    ports: ["${HA_BIND:-0.0.0.0}:${HA_PORT_FRESH:-8123}:8123"]
+    volumes:
+      - fresh-config:/config
+      - ./config/fresh:/seed:ro
+
+  onboarding:
+    <<: *home-assistant
+    ports: ["${HA_BIND:-0.0.0.0}:${HA_PORT_ONBOARDING:-8124}:8123"]
+    volumes:
+      - onboarding-config:/config
+      - ./config/fresh:/seed:ro
+
+  ready:
+    <<: *home-assistant
+    ports: ["${HA_BIND:-0.0.0.0}:${HA_PORT_READY:-8125}:8123"]
+    volumes:
+      - ready-config:/config
+      - ./config/ready:/seed:ro
+
+  # Blueprint YAML from the corpus, for import-by-link scenarios. The HA
+  # containers fetch it at http://blueprints:8080/<name>.<tag>.yaml on this
+  # project's network (see blueprint-server.py for the URL pattern). Runs on
+  # the HA image's own Python, so no extra image is pulled; it is not Home
+  # Assistant and changes nothing in it. No host port: only HA fetches it.
+  blueprints:
+    image: ghcr.io/home-assistant/home-assistant:${HA_VERSION:?set HA_VERSION (scripts/ha.sh does)}
+    restart: "no"
+    entrypoint: ["python3", "/server/blueprint-server.py"]
+    volumes:
+      - ./blueprint-server.py:/server/blueprint-server.py:ro
+      - ../tests/bdd/acceptance/fixtures/blueprints:/blueprints:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # --- Sidecars: things on the home network the @sidecar scenarios need ------
+  # They sit on this project's network beside the HA containers, so every
+  # project gets its own and nothing leaks between side-by-side suites. None
+  # of them is Home Assistant or changes it; see sidecars/README.md.
+
+  # The MQTT broker Home Assistant connects to as "mosquitto" (the service
+  # name is its DNS name on this network). No host port: only HA talks to it.
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: "no"
+    volumes:
+      - ./sidecars/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -h 127.0.0.1 -t '$$SYS/broker/version' -C 1 -W 3 >/dev/null"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # "Garden hub": an unpaired HomeKit accessory announcing itself over mDNS,
+  # for Zeroconf discovery. Runs on the HA image's own Python, which ships the
+  # zeroconf library HA itself uses, so no extra image is pulled.
+  garden-hub:
+    image: ghcr.io/home-assistant/home-assistant:${HA_VERSION:?set HA_VERSION (scripts/ha.sh does)}
+    restart: "no"
+    entrypoint: ["python3", "/sidecar/mdns_garden_hub.py"]
+    volumes:
+      - ./sidecars/mdns_garden_hub.py:/sidecar/mdns_garden_hub.py:ro
+
+  # "shed-sensor": a device renewing its DHCP lease, which no integration
+  # recognizes. Broadcasts on this network, where HA's DHCP watcher hears it.
+  shed-sensor:
+    image: ghcr.io/home-assistant/home-assistant:${HA_VERSION:?set HA_VERSION (scripts/ha.sh does)}
+    restart: "no"
+    entrypoint: ["python3", "/sidecar/dhcp_shed_sensor.py"]
+    volumes:
+      - ./sidecars/dhcp_shed_sensor.py:/sidecar/dhcp_shed_sensor.py:ro
+
+  # The web-server-port scenario moves `ready` to port 8196 inside its
+  # container, where no published port reaches. This forwards a host port to
+  # it, the way a router's port forward would. Nothing forwards 8197: that is
+  # the port the scenario proves unreachable. While HA listens on 8123 a
+  # connection here is simply refused.
+  ready-port-8196:
+    image: alpine/socat
+    restart: "no"
+    command: ["TCP-LISTEN:8196,fork,reuseaddr", "TCP:ready:8196"]
+    ports: ["${HA_BIND:-0.0.0.0}:${HA_PORT_ALT:-8196}:8196"]
+
+  # "Outside the home": a reverse proxy in front of the classic `ready`, the
+  # way a home puts nginx between the internet and Home Assistant. It names a
+  # public address as the client (sidecars/outside-proxy.conf.template), so a
+  # sign-in through it is a sign-in from outside once Home Assistant trusts the
+  # proxy. Only the local-only users scenario trusts it, and stops trusting it
+  # before it ends (@restart, so it holds `ready`). HA_PORT_OUTSIDE (ha.sh).
+  outside-proxy:
+    image: nginx:1.29.3-alpine
+    restart: "no"
+    environment:
+      HA_PORT_READY: ${HA_PORT_READY:-8125}
+    volumes:
+      - ./sidecars/outside-proxy.conf.template:/etc/nginx/templates/default.conf.template:ro
+    ports: ["${HA_BIND:-0.0.0.0}:${HA_PORT_OUTSIDE:-8130}:80"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1/__attest/proxy"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # --- Mock peers: stand-ins for hardware and services Home Assistant talks to.
+  # Scenarios set Home Assistant up against them through its own UI, the way
+  # a person would against the real thing; see sidecars/README.md.
+
+  # Local AI for Assist and AI tasks, through HA's Ollama integration at
+  # http://ollama:11434. Models live in a volume shared by every project, so a
+  # model is downloaded once per machine; scripts/ha.sh pulls the suite's
+  # model on `up`. Capped at 4 CPUs: inference on the colima VM's CPU would
+  # otherwise take every core the other projects share.
+  ollama:
+    profiles: ["ai"]
+    image: ollama/ollama:0.40.15
+    restart: "no"
+    cpus: 4
+    environment:
+      # One model, kept loaded: scenarios pay the load time once per `up`.
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_KEEP_ALIVE: "-1"
+    volumes:
+      - ollama-models:/root/.ollama
+      - ./sidecars/ollama:/modelfiles:ro
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  # Z-Wave: one mock Z-Wave home per `ready` instance (sidecars/zwave), each
+  # served by Z-Wave JS Server at ws://zwave:<that instance's host port>.
+  # MOCK_HOMES (those ports) comes from scripts/ha.sh, which knows the pool.
+  zwave:
+    build: ./sidecars/zwave
+    image: ha-attest-zwave-mock:15.32.1
+    restart: "no"
+    environment:
+      ZWAVE_NETWORKS: ${MOCK_HOMES:-}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+
+  # Zigbee: one emulated coordinator per `ready` instance (sidecars/zigbee),
+  # which ZHA joins at socket://zigbee:<that instance's host port>, radio ZNP.
+  zigbee:
+    build: ./sidecars/zigbee
+    image: ha-attest-zigbee-mock:znp-1.1.1
+    restart: "no"
+    environment:
+      ZIGBEE_NETWORKS: ${MOCK_HOMES:-}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # A voice device per `ready` instance (sidecars/voice_device.py): a Wyoming
+  # satellite at voice-device:<that instance's host port> that streams its
+  # microphone to Home Assistant; it hears silence until a scenario speaks to
+  # it on the mock-hardware page.
+  voice-device:
+    profiles: ["ai"]
+    image: ghcr.io/home-assistant/home-assistant:${HA_VERSION:?set HA_VERSION (scripts/ha.sh does)}
+    restart: "no"
+    entrypoint: ["python3", "/sidecar/voice_device.py"]
+    environment:
+      VOICE_DEVICES: ${MOCK_HOMES:-}
+    volumes:
+      - ./sidecars/voice_device.py:/sidecar/voice_device.py:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # The voice that speaks to the voice device: Piper text-to-speech. Voices are
+  # downloaded once per machine into a shared volume.
+  piper:
+    profiles: ["ai"]
+    image: rhasspy/wyoming-piper:2.5.2
+    restart: "no"
+    command: ["--voice", "en_US-lessac-medium"]
+    volumes:
+      - piper-voices:/data
+
+  # Speech-to-text for the voice device's assistant: Whisper (tiny English
+  # model, small enough for a shared CPU), added in Home Assistant as a
+  # Wyoming service at whisper:10300. The model is downloaded once per machine.
+  whisper:
+    profiles: ["ai"]
+    image: rhasspy/wyoming-whisper:3.8.1
+    restart: "no"
+    command: ["--model", "tiny-int8", "--language", "en"]
+    volumes:
+      - whisper-models:/data
+
+  # The wake word engine Home Assistant listens with: openWakeWord, added in
+  # Home Assistant as a Wyoming service at openwakeword:10400. Its models
+  # ship in the image.
+  openwakeword:
+    profiles: ["ai"]
+    image: rhasspy/wyoming-openwakeword:2.1.0
+    restart: "no"
+
+  # An ESPHome IR blaster per `ready` instance (sidecars/ir_blaster.py): an
+  # infrared transmitter and receiver at ir-blaster:<that instance's host
+  # port>, in front of an LG TV whose remote a scenario presses.
+  ir-blaster:
+    image: ghcr.io/home-assistant/home-assistant:${HA_VERSION:?set HA_VERSION (scripts/ha.sh does)}
+    restart: "no"
+    entrypoint: ["python3", "/sidecar/ir_blaster.py"]
+    environment:
+      IR_BLASTERS: ${MOCK_HOMES:-}
+    volumes:
+      - ./sidecars/ir_blaster.py:/sidecar/ir_blaster.py:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # A network speaker, "Living room speaker" (sidecars/dlna_renderer): a real
+  # DLNA renderer (gmediarender) whose audio goes to a clock-paced null sink,
+  # so it plays a file for as long as the file lasts. Home Assistant discovers
+  # it over SSDP on this network and plays on it through the DLNA Digital Media
+  # Renderer integration, fetching nothing but what HA serves it. One per
+  # project: every instance discovers it, and only the media scenario uses it.
+  dlna-renderer:
+    build: ./sidecars/dlna_renderer
+    image: ha-attest-dlna-renderer:gmediarender-0.1
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/healthcheck.sh"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # The page a scenario opens to touch the mock hardware (unplug a device,
+  # hold its button, speak to it). The only mock with a host port, the
+  # project's HA_PORT_MOCKS (scripts/ha.sh). See sidecars/mock_control.py.
+  mock-control:
+    image: ghcr.io/home-assistant/home-assistant:${HA_VERSION:?set HA_VERSION (scripts/ha.sh does)}
+    restart: "no"
+    entrypoint: ["python3", "/sidecar/mock_control.py"]
+    volumes:
+      - ./sidecars/mock_control.py:/sidecar/mock_control.py:ro
+    ports: ["${HA_BIND:-0.0.0.0}:${HA_PORT_MOCKS:-8131}:8080"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  fresh-config:
+  onboarding-config:
+  ready-config:
+  # Survives `scripts/ha.sh down` (external: compose never deletes it), so a
+  # reset does not download the model again. scripts/ha.sh creates it.
+  ollama-models:
+    external: true
+    name: ha-attest-ollama-models
+  piper-voices:
+    external: true
+    name: ha-attest-piper-voices
+  whisper-models:
+    external: true
+    name: ha-attest-whisper-models

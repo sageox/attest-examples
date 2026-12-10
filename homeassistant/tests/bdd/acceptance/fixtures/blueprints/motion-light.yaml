@@ -1,0 +1,27 @@
+# Served to Home Assistant by ha/blueprint-server.py at
+# http://blueprints:8080/motion-light.<tag>.yaml (version 1).
+blueprint:
+  name: Light on motion
+  description: Turns a light on when a motion sensor detects movement.
+  domain: automation
+  input:
+    motion_sensor:
+      name: Motion sensor
+      selector:
+        entity:
+          filter:
+            domain: binary_sensor
+    light:
+      name: Light
+      selector:
+        entity:
+          filter:
+            domain: light
+triggers:
+  - trigger: state
+    entity_id: !input motion_sensor
+    to: "on"
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: !input light
