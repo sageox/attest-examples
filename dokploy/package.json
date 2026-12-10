@@ -1,0 +1,27 @@
+{
+	"name": "attest-example-dokploy",
+	"private": true,
+	"type": "module",
+	"packageManager": "pnpm@10.34.9",
+	"engines": {
+		"node": ">=22.15"
+	},
+	"scripts": {
+		"up": "pnpm --filter e2e run fixture:up",
+		"down": "pnpm --filter e2e run fixture:down",
+		"check": "pnpm run typecheck && pnpm run lint && node --test \"scripts/*.test.mjs\" && pnpm --filter e2e run check:features && pnpm run compile",
+		"test": "node scripts/run-tests.mjs",
+		"export": "node scripts/export-run.mjs",
+		"status": "pnpm --filter e2e run fixture:status",
+		"compile": "pnpm --filter e2e run compile",
+		"report": "pnpm --filter e2e run report",
+		"lint": "biome check e2e scripts",
+		"typecheck": "pnpm --filter e2e run typecheck"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.5.7"
+	},
+	"dependencies": {
+		"@sageox/attest": "^0.2.0"
+	}
+}

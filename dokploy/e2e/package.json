@@ -1,0 +1,28 @@
+{
+	"name": "e2e",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": ">=22.15"
+	},
+	"scripts": {
+		"fixture:up": "fixture/dokploy.sh up",
+		"fixture:down": "fixture/dokploy.sh down",
+		"fixture:reset": "fixture/dokploy.sh reset",
+		"fixture:status": "fixture/dokploy.sh status",
+		"compile": "attest compile --app . --strict",
+		"verify": "attest verify --app .",
+		"bdd": "attest compile --app . --strict && attest exec --app . --sessions 2",
+		"report": "attest report --app .",
+		"typecheck": "tsc -p .",
+		"check:features": "node scripts/check-features.mjs"
+	},
+	"dependencies": {
+		"@sageox/attest": "^0.2.0"
+	},
+	"devDependencies": {
+		"@types/node": "^22.0.0",
+		"typescript": "^7.0.2"
+	}
+}

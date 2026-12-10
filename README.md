@@ -5,6 +5,7 @@ Worked examples of [SageOx Attest](https://github.com/sageox/attest): behavior s
 <!-- examples:start -->
 | Example | Tests | Reports | Run |
 |---|---|---|---|
+| [`dokploy`](dokploy/) | [Dokploy/dokploy](https://github.com/Dokploy/dokploy) | [sageox.ai/team/dokploy](https://sageox.ai/team/dokploy) | `./example dokploy all` |
 | [`homeassistant`](homeassistant/) | [home-assistant/core](https://github.com/home-assistant/core) | [sageox.ai/team/homeassistant](https://sageox.ai/team/homeassistant) | `./example homeassistant all` |
 <!-- examples:end -->
 
