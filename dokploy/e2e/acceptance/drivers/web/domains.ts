@@ -303,10 +303,11 @@ export const verbs = {
 			"Press Add Domain",
 		);
 		// The dice button beside the host field (handle-domain.tsx) asks the
-		// server for a name and writes it into the field.
+		// server for a name and writes it into the field. The input sits in a
+		// wrapper of its own (ui/input.tsx), so the button is its wrapper's sibling.
 		await press(
 			ctx,
-			`${DIALOG} div:has(> input[name="host"]) > button`,
+			target(`${DIALOG} div:has(> div > input[name="host"]) > button`),
 			"Generate a domain",
 		);
 		const generated = await waitForValue(

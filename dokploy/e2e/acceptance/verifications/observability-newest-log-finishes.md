@@ -9,8 +9,8 @@ aliases:
 # Verification: The newest deployment's log ends finished
 
 Opens the newest deployment's log, waits until it stops growing, and reads
-its first and last lines. A Docker-image deployment starts with "Pulling
-<image>" and ends with "Pulling image completed".
+its first and last lines. A Docker-image deployment opens with "Initializing
+deployment" and "Pulling <image>", and ends with "Pulling image completed".
 
 **Fails when:** the log stays empty (it keeps loading), stops before the end,
 or ends on anything but the deployment finishing.

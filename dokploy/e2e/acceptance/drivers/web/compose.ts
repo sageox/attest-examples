@@ -588,7 +588,9 @@ export const verbs = {
 		await openTab(ctx, "General");
 		const data = await read<{ badge: string }>(
 			ctx,
-			ACTIVE_PANEL,
+			// Read from the page, not ACTIVE_PANEL: the General tab holds the
+			// provider tabs, so two panels are active and a read needs one node.
+			"html",
 			// compose/general/show.tsx: the Deploy Settings title and its type badge share a row.
 			`(panel) => {
 				const title = [...panel.querySelectorAll("*")].find((el) => el.children.length === 0 && (el.textContent || "").trim() === "Deploy Settings");

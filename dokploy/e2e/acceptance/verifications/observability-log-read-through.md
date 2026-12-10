@@ -10,8 +10,8 @@ aliases:
 
 Reads the deployment log that is open now, after it stops growing: its first
 line, its last line, and whether the last line is in view. The log of a
-Docker-image deployment starts with "Pulling <image>" and ends with "Pulling
-image completed".
+Docker-image deployment opens with "Initializing deployment" and "Pulling
+<image>", and ends with "Pulling image completed".
 
 **Fails when:** the log never shows a line (Dokploy/dokploy#4379: it kept
 loading), the last line is cut short of the deployment finishing, or the list

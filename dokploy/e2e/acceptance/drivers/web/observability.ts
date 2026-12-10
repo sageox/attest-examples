@@ -17,9 +17,16 @@ import {
 
 const LOG = '[role="dialog"] .custom-logs-scrollbar';
 // A Docker-image deployment is a pull, and its log ends on the pull finishing
-// (packages/server/src/utils/providers/docker.ts). The first line names the
-// image being pulled.
+// (packages/server/src/utils/providers/docker.ts). The log opens with
+// "Initializing deployment", then the line that names the image being pulled.
+const LOG_OPENING = "Initializing deployment";
 const PULL_STARTED = /^Pulling \S+/;
+
+/** Whether the log holds its opening lines, so its start was not cut off. */
+function startsWithPull(lines: string[]): boolean {
+	const pull = lines[0] === LOG_OPENING ? lines[1] : lines[0];
+	return PULL_STARTED.test(pull ?? "");
+}
 const PULL_FINISHED = "Pulling image completed";
 const PULL_FAILED = "Pulling image failed";
 // A log still streaming in is read again until it stops changing.
@@ -159,7 +166,7 @@ export const verbs = {
 			badge: log?.badge ?? "",
 			first: lines[0] ?? null,
 			last: lines.at(-1) ?? null,
-			startsWithPull: PULL_STARTED.test(lines[0] ?? ""),
+			startsWithPull: startsWithPull(lines),
 			endsFinished: (lines.at(-1) ?? "").includes(PULL_FINISHED),
 			lastInView: log?.lastInView ?? false,
 		};
