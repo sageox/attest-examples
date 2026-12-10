@@ -1,0 +1,28 @@
+{
+  "name": "attest-example-omarchy",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "up": "vm/up.sh",
+    "down": "vm/down.sh",
+    "check": "tsc && attest compile --strict && vitest run",
+    "test": "vm/run-omarchy.sh",
+    "export": "node scripts/export-run.mjs",
+    "compile": "attest compile --strict",
+    "report": "attest report",
+    "typecheck": "tsc",
+    "test:unit": "vitest run"
+  },
+  "dependencies": {
+    "@sageox/attest": "^0.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.3"
+  }
+}

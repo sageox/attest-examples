@@ -17,7 +17,7 @@
       "sageox_team": {
         "description": "Public page of the SageOx team that receives the reports.",
         "type": "string",
-        "pattern": "^https://sageox\\.ai/team/[a-z0-9-]+$"
+        "pattern": "^https://sageox\\.ai/team/[a-z0-9_-]+$"
       },
       "sageox_repo_id": {
         "description": "SageOx repository the reports are published under.",

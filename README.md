@@ -6,6 +6,7 @@ Worked examples of [SageOx Attest](https://github.com/sageox/attest): behavior s
 | Example | Tests | Reports | Run |
 |---|---|---|---|
 | [`homeassistant`](homeassistant/) | [home-assistant/core](https://github.com/home-assistant/core) | [sageox.ai/team/homeassistant](https://sageox.ai/team/homeassistant) | `./example homeassistant all` |
+| [`omarchy`](omarchy/) | [omacom/omarchy](https://github.com/omacom/omarchy) | [sageox.ai/team/team_sm69io975b](https://sageox.ai/team/team_sm69io975b) | `./example omarchy all` |
 <!-- examples:end -->
 
 Examples are independent test suites. They are not affiliated with or endorsed by the projects they test.
