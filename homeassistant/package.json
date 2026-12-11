@@ -24,7 +24,7 @@
     "bdd": "node scripts/bdd.mjs",
     "report": "attest report --app tests/bdd",
     "typecheck": "tsc -p tests/bdd",
-    "test:scripts": "node --test scripts/"
+    "test:scripts": "node --test \"scripts/*.test.mjs\""
   },
   "dependencies": {
     "@sageox/attest": "^0.2.0"
