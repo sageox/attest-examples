@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { detectPackageManager, markdownTable, wastelandCheckpoint } from "../scripts/example.mjs";
-import { coverage } from "../scripts/evidence.mjs";
+import { coverage, verifyExport } from "../scripts/evidence.mjs";
 import { calls, ENTRY, makeRoot, order, REPO_ID, runExample } from "./helpers.mjs";
 
 test("the packageManager field selects pnpm, anything else npm", () => {
@@ -189,6 +189,7 @@ test("retry resumes the second of three uploads without refreezing or repeating 
   assert.equal(result.status, 1);
   assert.match(result.stdout, /1 of 3 published/);
   assert.match(result.stderr, /\.\/example demo publish/);
+  assert.match(result.stderr, /Timed out/);
   assert.match(result.stderr, /Not attempted: run_c/);
   for (const run of ["run_b", "run_c"]) {
     const line = result.stderr.split("\n").find((s) => s.startsWith("ox attest publish") && s.includes(run));
@@ -287,4 +288,36 @@ test("Wasteland uses its pinned browser image when installed, with explicit over
   assert.equal(wastelandCheckpoint("0.3.0", images), "attest-base-0-3-0");
   assert.equal(wastelandCheckpoint("0.3.0", images, "custom"), "custom");
   assert.equal(wastelandCheckpoint("0.3.1", images), "attest-base");
+});
+
+test("access errors give an actionable reason without forwarding server text", () => {
+  const fixture = makeRoot({ behavior: { test: { runs: ["run_a"] } } });
+  const result = runExample(fixture, ["demo", "all"], { DENY_UPLOAD: "1" });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Access denied.*admin role/);
+  assert.doesNotMatch(result.stderr + result.stdout, /private server detail/);
+});
+
+// Projection of an Attest 0.3.0 Omarchy run, limited to the theme outline
+// and fields the runner reads. The run ID and corpus hash are placeholders.
+test("a real outline matches the report and frozen pages, a missing row fails", () => {
+  const { dir } = makeRoot();
+  const { snapshot, report, exported } = JSON.parse(readFileSync(
+    new URL("./fixtures/omarchy-outline.json", import.meta.url), "utf8"));
+  const id = report.runId;
+  const path = join(dir, ".attest/runs", id);
+  const out = join(dir, ".attest/exports", id);
+  mkdirSync(path, { recursive: true });
+  mkdirSync(join(out, "report/scenarios"), { recursive: true });
+  for (const row of exported.outcomes) writeFileSync(join(out, row.evidence_entrypoint), "page");
+  writeFileSync(join(out, "run.json"), JSON.stringify(exported));
+  writeFileSync(join(path, "corpus-snapshot.json"), JSON.stringify(snapshot));
+  const record = () => writeFileSync(join(path, "run-report.json"), JSON.stringify(report));
+  record();
+  const [result] = coverage(dir, [id], true);
+  assert.equal(result.cases.size, 4);
+  assert.equal(verifyExport(dir, result, true), out);
+  report.scenarios.pop();
+  record();
+  assert.throws(() => coverage(dir, [id], true), /Incomplete case coverage/);
 });

@@ -1,0 +1,47 @@
+{
+  "snapshot": {
+    "runId": "run_outline",
+    "corpusHash": "frozen",
+    "features": [
+      {
+        "scenarios": [
+          {
+            "kind": "outline",
+            "scenarioInstanceId": null,
+            "rows": [
+              {"rowIndex": 0, "examplesIndex": 0, "scenarioInstanceId": "features-theme-ada-switches-to-theme-from-the-omarchy-menu-i0-r0-76a88126"},
+              {"rowIndex": 1, "examplesIndex": 0, "scenarioInstanceId": "features-theme-ada-switches-to-theme-from-the-omarchy-menu-i0-r1-76a88126"},
+              {"rowIndex": 2, "examplesIndex": 0, "scenarioInstanceId": "features-theme-ada-switches-to-theme-from-the-omarchy-menu-i0-r2-76a88126"},
+              {"rowIndex": 3, "examplesIndex": 0, "scenarioInstanceId": "features-theme-ada-switches-to-theme-from-the-omarchy-menu-i0-r3-76a88126"}
+            ],
+            "status": {
+              "kind": "compiled"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "report": {
+    "runId": "run_outline",
+    "finalizeStatus": "passed",
+    "scenarios": [
+      {"scenarioInstanceId": "features-theme-ada-switches-to-theme-from-the-omarchy-menu-i0-r0-76a88126", "report": {"outcome": "passed"}},
+      {"scenarioInstanceId": "features-theme-ada-switches-to-theme-from-the-omarchy-menu-i0-r1-76a88126", "report": {"outcome": "passed"}},
+      {"scenarioInstanceId": "features-theme-ada-switches-to-theme-from-the-omarchy-menu-i0-r2-76a88126", "report": {"outcome": "passed"}},
+      {"scenarioInstanceId": "features-theme-ada-switches-to-theme-from-the-omarchy-menu-i0-r3-76a88126", "report": {"outcome": "passed"}}
+    ]
+  },
+  "exported": {
+    "source_run_id": "run_outline",
+    "extensions": {
+      "attest.corpus_hash": "frozen"
+    },
+    "outcomes": [
+      {"status": "passed", "evidence_entrypoint": "report/scenarios/features-theme-ada-switches-to-theme-from-the-omarchy-menu-i0-r0-76a88126.html"},
+      {"status": "passed", "evidence_entrypoint": "report/scenarios/features-theme-ada-switches-to-theme-from-the-omarchy-menu-i0-r1-76a88126.html"},
+      {"status": "passed", "evidence_entrypoint": "report/scenarios/features-theme-ada-switches-to-theme-from-the-omarchy-menu-i0-r2-76a88126.html"},
+      {"status": "passed", "evidence_entrypoint": "report/scenarios/features-theme-ada-switches-to-theme-from-the-omarchy-menu-i0-r3-76a88126.html"}
+    ]
+  }
+}

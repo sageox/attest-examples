@@ -51,10 +51,12 @@ if (script === "test" && mine.runs) {
       runId: id, finalizeStatus: outcome,
       scenarios: [{ scenarioInstanceId: key, report: {outcome} }],
     }));
-    const rows = [{scenarioInstanceId: key}];
-    if (mine.incomplete) rows.push({scenarioInstanceId: key + "-missing"});
+    const scenarios = [{
+      kind: "scenario", scenarioInstanceId: key, rows: [], tags: {merged: []}, status: {kind: "compiled"},
+    }];
+    if (mine.incomplete) scenarios.push({...scenarios[0], scenarioInstanceId: key + "-missing"});
     writeFileSync(join(path, "corpus-snapshot.json"), JSON.stringify({
-      runId: id, corpusHash: "frozen", features: [{scenarios: [{status:{kind:"compiled"}, rows}]}]
+      runId: id, corpusHash: "frozen", features: [{scenarios}]
     }));
   }
 }
@@ -67,7 +69,7 @@ if (script === "export") {
     writeFileSync(join(path,page), "evidence");
     writeFileSync(join(path,"run.json"),JSON.stringify({
       source_run_id: mine.wrongId || run, extensions: {"attest.corpus_hash":"frozen"},
-      outcomes: [{status:behavior.test.exit ? "failed":"passed", evidence_entrypoint:page}]
+      outcomes: [{status:behavior.test?.exit ? "failed":"passed", evidence_entrypoint:page}]
     }));
     console.log(path);
   }
@@ -89,7 +91,14 @@ if (args[0] === "status") {
 if (process.cwd() !== process.env.ATTEST_EXAMPLES_ROOT) process.exit(9);
 appendFileSync(process.env.CALL_LOG, JSON.stringify({ tool: "ox", args }) + "\\n");
 const run = require("node:path").basename(args[args.indexOf("--out") + 1]);
-if (run === process.env.TIMEOUT_RUN) process.exit(1);
+if (run === process.env.TIMEOUT_RUN) {
+  console.error("Attest publication did not finish within 10m");
+  process.exit(1);
+}
+if (process.env.DENY_UPLOAD) {
+  console.error("attest API 403 public_team_publish_requires_admin: private server detail");
+  process.exit(1);
+}
 const status = process.env.PUBLISH_STATUS || "published";
 console.log(JSON.stringify({status, url:"https://sageox.ai/reports/" + run}));
 if (status === "rejected") process.exit(3);
