@@ -60,7 +60,7 @@ export function vmPerSessionProvider(): SessionProvider {
     const existing = loadedByDigest.get(digest);
     if (existing) return existing;
     const loading = (async () => {
-      const root = mkdtempSync(join(tmpdir(), "attest-omarchy-session-"));
+      const root = mkdtempSync(join(vmRoot, "attest-omarchy-session-"));
       materializeSessionFiles(files, root);
       const bundleDir = hostPathFor(root, sessionBundleDirOf(files));
       const manifest = readBundleManifest(bundleDir);
