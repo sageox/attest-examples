@@ -21,13 +21,14 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, write
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** The Wasteland revision the five baseline failures were found on. */
+/** The Wasteland revision the six baseline failures were found on. */
 export const PINNED_REVISION = "d5d969ec5be2579af2dc59e705bb9669bd695421";
 const REPOSITORY = "https://github.com/gastownhall/wasteland";
 
 const EXAMPLE = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const STATE = join(EXAMPLE, ".gastown");
 const RUN = join(STATE, "run");
+const invocation = process.env.ATTEST_EXAMPLE_INVOCATION;
 const RECORD = join(RUN, "fixture.json");
 const GATE_PORT = Number(process.env.GASTOWN_PORT || 14180);
 const PORTS = { gate: GATE_PORT, web: GATE_PORT + 1, api: GATE_PORT + 2 };
@@ -166,6 +167,8 @@ async function smoke() {
 
 async function up() {
   const record = readRecord();
+  if (record && invocation && record.invocation !== invocation)
+    fail("another fixture exists; run `./example gastown-wasteland down` before all");
   if (record && Object.values(record.pids).every(alive)) {
     // Up on another tree or commit than the one asked for: going on would run
     // the scenarios against the wrong Wasteland.
@@ -226,6 +229,7 @@ async function up() {
     RECORD,
     `${JSON.stringify(
       {
+        invocation,
         revision: src.revision,
         source: src.origin,
         ports: PORTS,
@@ -253,6 +257,8 @@ async function down() {
     log("nothing is running");
     return;
   }
+  // The runner also calls down after a refused startup.
+  if (invocation && record.invocation !== invocation) return;
   for (const [name, pid] of Object.entries(record.pids)) {
     if (!alive(pid)) continue;
     process.kill(pid, "SIGTERM");
