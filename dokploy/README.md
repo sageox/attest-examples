@@ -37,7 +37,11 @@ flowchart LR
 
 ## Run it
 
-From the repository root:
+From the repository root, `./example dokploy all` runs the full suite and **publishes the report publicly**. Use a trusted network. The run uses its own project, registry mirror and network, even if `DOKPLOY_PROJECT` is set. The configured host ports must be free. Docker rejects a port conflict without replacing an existing instance.
+
+After export or an interrupted run, cleanup blocks new replacements and waits up to ten minutes for active workers. It removes only this run’s Docker resources, then checks twice, two seconds apart, before deleting fixture state. A timeout or remaining resources fail cleanup and leave the state for diagnosis.
+
+For a local run without publication:
 
 ```bash
 ./example dokploy check     # type check, lint, compile; no Docker
@@ -67,7 +71,7 @@ pnpm run down
 
 - `DOKPLOY_BIND` set to one LAN address: the fixture's own health and seed requests still call loopback, so `up` waits until it times out. Keep the default bind.
 - Changed port settings (`DOKPLOY_PORT_*`) are not applied to instances that already run. Run `pnpm run down` first.
-- An onboarding instance that a scenario used is replaced in the background. Give it about two minutes after `test` before `down`, or run `down` again.
+- With manual `up` and `down`, an onboarding instance that a scenario used is replaced in the background. Give it about two minutes after `test` before `down`, or run `down` again.
 
 ## Layout
 

@@ -13,11 +13,12 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { exportFrozenRun } from "@sageox/attest";
 
+import { project as PROJECT } from "./project.mjs";
+
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const RUNS_ROOT = join(ROOT, "e2e/.attest/runs");
 const EXPORTS_ROOT = join(ROOT, ".attest/exports");
 const LAST_TEST = join(ROOT, ".attest/last-test.json");
-const PROJECT = process.env.DOKPLOY_PROJECT ?? "e2e";
 // The same setting fixture/dokploy.sh takes; a relative path is relative to
 // e2e/, where the fixture's package scripts run.
 const STATE_ROOT = resolve(
@@ -64,6 +65,11 @@ try {
 		// An export is frozen once; rebuilding it would let today's files leak in.
 		if (!existsSync(outDir)) {
 			const release = dokployVersion();
+			if (
+				process.env.ATTEST_EXAMPLE_INVOCATION &&
+				(!release?.version || !release.image)
+			)
+				throw new Error("Missing Dokploy version or image for the full run");
 			if (!release)
 				console.error(
 					`export: no Dokploy version record under ${join(STATE_ROOT, PROJECT)}; the export of ${runId} will not name its version`,

@@ -7,6 +7,8 @@
 		"node": ">=22.15"
 	},
 	"scripts": {
+		"up:all": "node scripts/fixture-all.mjs up",
+		"down:all": "node scripts/fixture-all.mjs down",
 		"up": "pnpm --filter e2e run fixture:up",
 		"down": "pnpm --filter e2e run fixture:down",
 		"check": "pnpm run typecheck && pnpm run lint && node --test \"scripts/*.test.mjs\" && pnpm --filter e2e run check:features && pnpm run compile",

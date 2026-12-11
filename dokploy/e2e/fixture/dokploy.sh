@@ -49,16 +49,25 @@ readonly DIND_IMAGE='docker:29-dind'
 readonly REGISTRY_IMAGE='registry:2'
 
 readonly PREFIX='attest-example-dokploy'
-readonly MIRROR="${PREFIX}-mirror"
-readonly MIRROR_VOLUME="${PREFIX}-mirror-data"
-readonly NETWORK="${PREFIX}-net"
+readonly PROJECT="${DOKPLOY_PROJECT:-e2e}"
+# A full run owns its mirror and network too. Manual projects share theirs.
+cache="${PREFIX}"
+mirror_label="${PREFIX}.role=mirror"
+network_label="${PREFIX}.role=network"
+if [ -n "${ATTEST_EXAMPLE_INVOCATION:-}" ]; then
+  cache="${PREFIX}-${PROJECT}"
+  mirror_label="${PREFIX}.project=${PROJECT}"
+  network_label="${mirror_label}"
+fi
+readonly MIRROR="${cache}-mirror"
+readonly MIRROR_VOLUME="${cache}-mirror-data"
+readonly NETWORK="${cache}-net"
 readonly LABEL_PROJECT="${PREFIX}.project"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 E2E_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 readonly SCRIPT_DIR E2E_ROOT
 
-readonly PROJECT="${DOKPLOY_PROJECT:-e2e}"
 readonly DOCKER_CONTEXT_NAME="${DOKPLOY_DOCKER_CONTEXT:-colima}"
 readonly BIND="${DOKPLOY_BIND:-0.0.0.0}"
 readonly IMAGE_OVERRIDE="${DOKPLOY_IMAGE:-}"
@@ -184,10 +193,10 @@ assert_same_version() {
 ensure_mirror() {
   # Every instance has its own image store, so without this each one would pull
   # Dokploy, Postgres, Traefik and the probe image from Docker Hub again.
-  dk network inspect "${NETWORK}" >/dev/null 2>&1 || dk network create --label "${PREFIX}.role=network" "${NETWORK}" >/dev/null
+  dk network inspect "${NETWORK}" >/dev/null 2>&1 || dk network create --label "${network_label}" "${NETWORK}" >/dev/null
   if ! dk inspect "${MIRROR}" >/dev/null 2>&1; then
-    dk volume create --label "${PREFIX}.role=mirror" "${MIRROR_VOLUME}" >/dev/null
-    dk run -d --name "${MIRROR}" --network "${NETWORK}" --label "${PREFIX}.role=mirror" \
+    dk volume create --label "${mirror_label}" "${MIRROR_VOLUME}" >/dev/null
+    dk run -d --name "${MIRROR}" --network "${NETWORK}" --label "${mirror_label}" \
       -e REGISTRY_PROXY_REMOTEURL=https://registry-1.docker.io \
       -v "${MIRROR_VOLUME}:/var/lib/registry" "${REGISTRY_IMAGE}" >/dev/null
   elif [ "$(dk inspect -f '{{.State.Running}}' "${MIRROR}")" != true ]; then
@@ -290,7 +299,9 @@ write_record() {
 boot_instance() {
   local name="$1" kind="$2" ui_port="$3" http_port="$4" container seed_json=null state
   container="$(container_name "${name}")"
-  remove_instance "${name}"
+  if [ -z "${ATTEST_EXAMPLE_INVOCATION:-}" ] || [ "${command}" = reset ]; then
+    remove_instance "${name}"
+  fi
 
   dk volume create --label "${LABEL_PROJECT}=${PROJECT}" "${container}-docker" >/dev/null
   # A port already taken on the host fails here, before anything else starts.
@@ -464,6 +475,15 @@ main() {
     -h | --help | help | '') sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//' ; exit 0 ;;
     *) usage_error "unknown command '${command}' (up, down, reset, status)" ;;
   esac
+  if [ -n "${ATTEST_EXAMPLE_INVOCATION:-}" ]; then
+    [ "${PROJECT}" = "${ATTEST_EXAMPLE_INVOCATION//-/}" ] || die 'wrong full-run project'
+    # Register before touching Docker. Renaming workers to draining in down:all
+    # atomically excludes even a detached reset that has not yet started.
+    mkdir "${STATE_DIR}/workers/$$" || die 'fixture is closing'
+    # Interrupted startup may still have parallel boot jobs.
+    trap 'wait; exit 1' INT TERM
+    trap 'rmdir "${STATE_DIR}/workers/$$" 2>/dev/null || rmdir "${STATE_DIR}/draining/$$" 2>/dev/null || true' EXIT
+  fi
   validate_settings
   "cmd_${command}" "$@"
 }
