@@ -40,21 +40,31 @@ The suite was written on an earlier Attest release. On Attest 0.2.0 it type-chec
 | Docker | The Home Assistant containers and sidecars | Colima works: `colima start`, then `export DOCKER_CONTEXT=colima` |
 | Shuru | The microVM backend | `brew tap superhq-ai/tap && brew install shuru` |
 | The session image | The browser VM's disk; about 30 s, safe to repeat | `node_modules/@sageox/attest/scripts/attest-base/build.sh` after `npm install` |
-| Homebrew QEMU, only for `up:os` | The Home Assistant OS VM | `brew install qemu` |
+| Homebrew QEMU, for `all` and `up:os` | The Home Assistant OS VM | `brew install qemu` |
 
 The full suite needs roughly 10 CPUs and 48 GiB for Docker and takes about 2 hours. A single feature file runs on far less; `HA_SKIP_AI=1` leaves out the local AI and speech services (a 7 GB model) when the scenarios you run do not use them.
 
 ## Run it
 
-From the repository root, with the example runner:
+For **all 372 runnable scenarios**, prepare the tools above, export `ANTHROPIC_API_KEY`, and sign in with `ox login` as a team admin. From the repository root:
 
 ```bash
-./example homeassistant install  # npm ci from public npm
+./example homeassistant install
+./example homeassistant all      # runs and publicly publishes three reports
+```
+
+The unfiltered `all` needs Apple Silicon macOS. It starts the containers, local AI and speech services, and Home Assistant OS VM in a disposable project. It resets both fixtures before known failures and deletes the project's state on exit. Shared model and image caches remain. Keep the default ports free. Unset `HA_SKIP_AI`, `ATTEST_EXCLUDE_TAGS`, `ATTEST_EXCLUDE_SIDECARS` and `BDD_SKIP_FINDINGS_RESET` for this run.
+
+To control the fixtures yourself, including for filtered tests:
+
+```bash
 ./example homeassistant up       # 7 Home Assistant containers and the sidecars
 ./example homeassistant check    # type check and attest compile --strict; needs nothing running
+(cd homeassistant && npm run up:os)   # add the VM for supervised cases
 ./example homeassistant test     # compile, then run every scenario (three passes)
 ./example homeassistant publish  # freeze every run of that test and publish each to SageOx
-./example homeassistant down     # delete every instance's state
+(cd homeassistant && scripts/haos.sh down)
+./example homeassistant down     # delete the container state
 ```
 
 Or inside this directory, which also works copied out on its own:
@@ -63,7 +73,7 @@ Or inside this directory, which also works copied out on its own:
 npm install
 npm run up
 export ANTHROPIC_API_KEY=...     # see "LLM key" below
-npm test                         # or: npm test -- tests/bdd/acceptance/features/automations/scenes.feature
+ATTEST_EXCLUDE_TAGS=@supervised npm test    # container-only run
 npm run report                   # the HTML report, a screenshot per step
 npm run down
 ```
@@ -87,7 +97,7 @@ npm run up:os                    # scripts/haos.sh up: about 3 min cold, plus a 
 scripts/haos.sh down             # when finished
 ```
 
-Without it those scenarios fail. To leave them out: `ATTEST_EXCLUDE_TAGS=@supervised npm test`.
+Only unfiltered `all` starts the VM automatically. Without it those scenarios fail. To leave them out: `ATTEST_EXCLUDE_TAGS=@supervised npm test`.
 
 ## Replay a regression by version
 

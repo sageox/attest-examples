@@ -193,17 +193,18 @@ export function instancePool(inner: SessionProvider, options: Options): SessionP
     const logFile = join(stateDir, `recycle-${instance.service}.log`);
     mkdirSync(stateDir, { recursive: true });
     const done = new Promise<void>((resolve) => {
-      // Detached with its own log: a recycle started by the last scenario of a
-      // pass finishes even after this process exits.
+      // Full runs reset/delete the pool at pass boundaries. Let the process
+      // wait for any last recycle so it cannot recreate a deleted container.
+      const background = !process.env.ATTEST_EXAMPLE_INVOCATION;
       const child = spawn(join(REPO_ROOT, 'scripts/ha.sh'), ['recycle', instance.service], {
         cwd: REPO_ROOT,
         env: process.env,
-        detached: true,
+        detached: background,
         stdio: ['ignore', openSync(logFile, 'a'), openSync(logFile, 'a')],
       });
       child.on('error', () => resolve());
       child.on('exit', () => resolve());
-      child.unref();
+      if (background) child.unref();
     });
     recycling.set(instance.service, done.finally(() => recycling.delete(instance.service)));
   }

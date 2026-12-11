@@ -14,12 +14,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { exportFrozenRun } from '@sageox/attest';
+import { fullProject } from './full.mjs';
 import { exportRuns, readLastTest } from './run-list.mjs';
 
 const EXAMPLE_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const RUNS_ROOT = join(EXAMPLE_ROOT, 'tests', 'bdd', '.attest', 'runs');
 const EXPORTS_ROOT = join(EXAMPLE_ROOT, '.attest', 'exports');
-const PROJECT = process.env.HA_PROJECT ?? 'attest-example-homeassistant';
+const PROJECT = fullProject() ?? process.env.HA_PROJECT ?? 'attest-example-homeassistant';
 
 // The HA release the runs drove, from the instance record scripts/ha.sh wrote.
 // Recorded so a published red/green regression proof names its version. Run

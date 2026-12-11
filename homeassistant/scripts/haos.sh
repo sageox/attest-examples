@@ -237,6 +237,7 @@ cmd_up() {
   node "${FIXTURE}" wait-core "${LOCAL_ORIGIN}" 600
   start_relay
   node "${FIXTURE}" wait-core "http://127.0.0.1:${PORT}" 30
+  relay_pid >/dev/null || die "relay failed to start on port ${PORT}"
   write_instance
   log "up: os=${HAOS_VERSION} core=${CORE_VERSION} supervised=:${PORT} (credentials in .ha/haos/${PROJECT}/owner.json)"
 }
@@ -244,7 +245,13 @@ cmd_up() {
 cmd_down() {
   stop_relay
   stop_vm
-  sidecars down --volumes --remove-orphans
+  # The runner uses a unique project per invocation. Its two locally
+  # built sidecar images would otherwise acquire a new tag on every run.
+  if [ -n "${ATTEST_EXAMPLE_INVOCATION:-}" ]; then
+    sidecars down --volumes --remove-orphans --rmi local
+  else
+    sidecars down --volumes --remove-orphans
+  fi
   rm -rf "${STATE_DIR}"
   log "down: project=${PROJECT} VM state deleted (image cache kept in .ha/cache)"
 }
