@@ -28,9 +28,13 @@ const FIXTURE = `
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 const [script, ...args] = process.argv.slice(2);
-appendFileSync(process.env.CALL_LOG, JSON.stringify({ tool: "script", script, args }) + "\\n");
+appendFileSync(process.env.CALL_LOG, JSON.stringify({ tool: "script", script, args, invocation: process.env.ATTEST_EXAMPLE_INVOCATION }) + "\\n");
 const behavior = existsSync("behavior.json") ? JSON.parse(readFileSync("behavior.json", "utf8")) : {};
 const mine = behavior[script] ?? {};
+if (mine.interrupt) {
+  process.kill(Number(readFileSync(".attest/example.lock", "utf8")), "SIGTERM");
+  await new Promise(resolve => setTimeout(resolve, 3000));
+}
 if (script === "test" && mine.truncated) {
   mkdirSync(".attest", { recursive: true });
   writeFileSync(".attest/last-test.json", '{"runs": ["run_');
@@ -38,10 +42,35 @@ if (script === "test" && mine.truncated) {
 if (script === "test" && mine.runs) {
   mkdirSync(".attest", { recursive: true });
   writeFileSync(".attest/last-test.json", JSON.stringify({ runs: mine.runs }));
+  for (const id of mine.runs) {
+    const path = join(".attest", "runs", id);
+    mkdirSync(path, {recursive: true});
+    const key = id + "-case";
+    const outcome = mine.exit ? "failed" : "passed";
+    writeFileSync(join(path, "run-report.json"), JSON.stringify({
+      runId: id, finalizeStatus: outcome,
+      scenarios: [{ scenarioInstanceId: key, report: {outcome} }],
+    }));
+    const rows = [{scenarioInstanceId: key}];
+    if (mine.incomplete) rows.push({scenarioInstanceId: key + "-missing"});
+    writeFileSync(join(path, "corpus-snapshot.json"), JSON.stringify({
+      runId: id, corpusHash: "frozen", features: [{scenarios: [{status:{kind:"compiled"}, rows}]}]
+    }));
+  }
 }
 if (script === "export") {
   const { runs } = JSON.parse(readFileSync(".attest/last-test.json", "utf8"));
-  for (const run of runs) console.log(join(process.cwd(), ".attest", "exports", run));
+  for (const run of runs) {
+    const path = join(process.cwd(), ".attest", "exports", run);
+    mkdirSync(join(path,"report","scenarios"), {recursive:true});
+    const page = "report/scenarios/" + run + "-case.html";
+    writeFileSync(join(path,page), "evidence");
+    writeFileSync(join(path,"run.json"),JSON.stringify({
+      source_run_id: mine.wrongId || run, extensions: {"attest.corpus_hash":"frozen"},
+      outcomes: [{status:behavior.test.exit ? "failed":"passed", evidence_entrypoint:page}]
+    }));
+    console.log(path);
+  }
 }
 process.exit(mine.exit ?? 0);
 `;
@@ -50,10 +79,20 @@ const FAKE_OX = `#!/usr/bin/env node
 const { appendFileSync } = require("node:fs");
 const args = process.argv.slice(2);
 if (args.includes("--help")) {
-  console.log("Flags\\n  --from string\\n  --out string" + (process.env.FAKE_OX_HAS_REPO === "0" ? "" : "\\n  --repo string"));
+  console.log("Flags\\n  --json bool\\n  --timeout duration\\n  --from string\\n  --out string" + (process.env.FAKE_OX_HAS_REPO === "0" ? "" : "\\n  --repo string"));
   process.exit(0);
 }
+if (args[0] === "status") {
+  console.log(JSON.stringify({auth:{authenticated: !process.env.LOGGED_OUT, endpoint:process.env.OX_HOST || "sageox.ai"}}));
+  process.exit(0);
+}
+if (process.cwd() !== process.env.ATTEST_EXAMPLES_ROOT) process.exit(9);
 appendFileSync(process.env.CALL_LOG, JSON.stringify({ tool: "ox", args }) + "\\n");
+const run = require("node:path").basename(args[args.indexOf("--out") + 1]);
+if (run === process.env.TIMEOUT_RUN) process.exit(1);
+const status = process.env.PUBLISH_STATUS || "published";
+console.log(JSON.stringify({status, url:"https://sageox.ai/reports/" + run}));
+if (status === "rejected") process.exit(3);
 `;
 
 /** Creates the root. `packageJson` overrides fields of the example's package.json. */
@@ -86,6 +125,7 @@ export function runExample({ root, log }, args, env = {}) {
     encoding: "utf8",
     env: {
       ...process.env,
+      ATTEST_EXCLUDE_TAGS: "", ATTEST_EXCLUDE_SIDECARS: "", SAGEOX_ENDPOINT: "",
       ATTEST_EXAMPLES_ROOT: root,
       CALL_LOG: log,
       PATH: `${join(root, "bin")}${delimiter}${process.env.PATH}`,

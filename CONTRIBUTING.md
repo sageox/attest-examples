@@ -6,7 +6,7 @@ Keep each example in its own directory. Include prerequisites, a reproducible ru
 
 ## Each example stands alone
 
-An example directory has its own `package.json`, lockfile and README, and depends on nothing outside itself: copied out of this repository, it still installs and runs. The root `./example` command only calls the package scripts below, with pnpm when `packageManager` names pnpm and npm otherwise.
+An example directory has its own `package.json`, lockfile and README, and depends on nothing outside itself: copied out of this repository, it still installs and runs. The root `./example` command uses the package scripts below, with pnpm when `packageManager` names pnpm and npm otherwise.
 
 | Script | Contract |
 |---|---|
@@ -15,6 +15,10 @@ An example directory has its own `package.json`, lockfile and README, and depend
 | `check` | Static checks only, with no fixture: type check and `attest compile --strict`. Must pass on a GitHub-hosted Linux runner. |
 | `test` | Compile and run the scenarios, passing extra arguments to the suite. Before exiting, write `.attest/last-test.json` as `{"runs": ["run_…"]}` with every run ID this invocation produced, in order. Exit with the suite's code. |
 | `export` | Freeze every run in `.attest/last-test.json`, or the run IDs given as arguments, with Attest's `exportFrozenRun`. Print one absolute export directory per line on stdout, in the same order, and nothing else. Print an already exported run again without rebuilding it. Fail on a run that did not finish. |
+
+For full runs with additional fixture requirements, define `up:all` and `down:all` together. A bare `./example <name> all` uses those scripts when present and supplies one random `ATTEST_EXAMPLE_INVOCATION` UUID to setup, test, export and cleanup. Use it to distinguish resources created by this run from pre-existing ones. Cleanup must tolerate partial startup. Explicit test arguments use the ordinary scripts.
+
+The runner expects Attest snapshots and reports in `.attest/runs/<run-id>/` under the Attest app and frozen reports in `.attest/exports/<run-id>/` under the example. If the app lives in a subdirectory or has multiple passes, check the app path and coverage logic in [scripts/evidence.mjs](scripts/evidence.mjs).
 
 Other scripts may sit beside these five. The README of each example states that it is not affiliated with the project it tests.
 

@@ -50,7 +50,7 @@ From the repository root:
 ```bash
 ./example gastown-wasteland check       # type check, attest compile --strict, unit tests; no fixture
 ./example gastown-wasteland up          # clone and build Wasteland once (about a minute), start it
-./example gastown-wasteland test        # the ten scenarios; on the baseline 4 pass and 6 fail (BUGS.md)
+./example gastown-wasteland test        # the eleven scenarios; on the baseline 5 pass and 6 fail (BUGS.md)
 ./example gastown-wasteland export      # freeze the runs of that test
 ./example gastown-wasteland down
 ```
