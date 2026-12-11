@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { detectPackageManager, markdownTable } from "../scripts/example.mjs";
+import { detectPackageManager, markdownTable, wastelandCheckpoint } from "../scripts/example.mjs";
 import { coverage } from "../scripts/evidence.mjs";
 import { calls, ENTRY, makeRoot, order, REPO_ID, runExample } from "./helpers.mjs";
 
@@ -280,4 +280,11 @@ test("Home Assistant needs all three passes in order with the right case identit
   assert.throws(() => coverage(dir, reversed, true), /mismatched/);
   record(reversed);
   assert.throws(() => coverage(dir, reversed, true), /unexpected/);
+});
+
+test("Wasteland uses its pinned browser image when installed, with explicit overrides first", () => {
+  const images = new Set(["attest-base", "attest-base-0-3-0"]);
+  assert.equal(wastelandCheckpoint("0.3.0", images), "attest-base-0-3-0");
+  assert.equal(wastelandCheckpoint("0.3.0", images, "custom"), "custom");
+  assert.equal(wastelandCheckpoint("0.3.1", images), "attest-base");
 });

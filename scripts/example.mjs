@@ -134,6 +134,13 @@ function install(dir) {
   return execute(pm, argv, dir);
 }
 
+// Wasteland supports its own checkpoint because it pins a newer Attest
+// browser image than the other examples. Respect explicitly named builds.
+export function wastelandCheckpoint(version, images, override) {
+  const pinned = `attest-base-${version.replaceAll(".", "-")}`;
+  return override || (images.has(pinned) ? pinned : "attest-base");
+}
+
 function checkSetup(name, dir, full) {
   const excluded = ["ATTEST_EXCLUDE_TAGS", "ATTEST_EXCLUDE_SIDECARS"].filter((key) => process.env[key]);
   if (excluded.length) {
@@ -147,10 +154,15 @@ function checkSetup(name, dir, full) {
   if ((pkg.dependencies?.["@sageox/attest"] || pkg.devDependencies?.["@sageox/attest"]) && !existsSync(bin))
     throw new Error(`Install dependencies: ./example ${name} install`);
   if (["gastown-wasteland", "homeassistant", "dokploy"].includes(name)) {
-    const image = (name === "gastown-wasteland" && process.env.ATTEST_CHECKPOINT) || "attest-base";
     const result = spawnSync("shuru", ["checkpoint", "list"], { cwd: dir, encoding: "utf8", timeout: 15000 });
     if (result.status !== 0) throw new Error(`Check Shuru with shuru checkpoint list. See ${name}/README.md`);
-    if (!result.stdout.split("\n").some((line) => line.trim().split(/\s+/)[0] === image))
+    const images = new Set(result.stdout.split("\n").map((line) => line.trim().split(/\s+/)[0]));
+    let image = "attest-base";
+    if (name === "gastown-wasteland") {
+      image = wastelandCheckpoint(pkg.dependencies["@sageox/attest"], images, process.env.ATTEST_CHECKPOINT);
+      process.env.ATTEST_CHECKPOINT = image;
+    }
+    if (!images.has(image))
       throw new Error(`Build the browser image: cd ${name} && bash node_modules/@sageox/attest/scripts/attest-base/build.sh` +
         (image === "attest-base" ? "" : ' --name "$ATTEST_CHECKPOINT"'));
   }

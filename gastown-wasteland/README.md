@@ -39,7 +39,7 @@ flowchart LR
 - Node.js 22.15 or newer.
 - To build Wasteland: Git, Go 1.26 or newer, [Bun](https://bun.sh) and [Dolt](https://docs.dolthub.com) (its DoltHub double runs `dolt`).
 - [Shuru](https://github.com/superhq-ai/shuru) 0.7 or newer, the microVM the browser runs in.
-- The Attest session image, once per machine, after `npm install`: `bash node_modules/@sageox/attest/scripts/attest-base/build.sh`. If another project on the machine needs an older `attest-base`, build this one under another name (`--name attest-base-0-3-0`) and set `ATTEST_CHECKPOINT` to it.
+- The Attest session image, once per machine, after `npm install`: `bash node_modules/@sageox/attest/scripts/attest-base/build.sh`. If another project on the machine needs an older `attest-base`, build this one under another name (`--name attest-base-0-3-0`). The repository’s `./example gastown-wasteland all` picks that versioned image when available, otherwise it uses `attest-base`. Set `ATTEST_CHECKPOINT` to override the choice or to use a named image with a standalone test.
 
 `npm run check` needs only Node.js.
 
