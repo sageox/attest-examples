@@ -17,6 +17,8 @@
 # `--sessions <n>` (VMs at once, attest's default is 4); boot-overlay.sh's
 # SMP, MEM and BOOT_TIMEOUT, per VM. The defaults take up to 16 CPUs and 32 GB.
 set -euo pipefail
+# Keep the optional invocation identifier a single path component.
+[[ ${ATTEST_EXAMPLE_INVOCATION:-} != *'/'* ]] || exit 2
 [[ ${1:-} != -h && ${1:-} != --help ]] || { sed -n '2,18p' "$0"; exit 0; }
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 project=$(cd -- "$here/.." && pwd)
@@ -25,7 +27,7 @@ attest=$project/node_modules/.bin/attest
 
 # Every VM's directory lives under this one, so whatever happens to attest
 # (a crash, Ctrl-C) no VM outlives this script.
-OMARCHY_VM_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/attest-omarchy-run.XXXXXX")
+OMARCHY_VM_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/attest-omarchy-run.${ATTEST_EXAMPLE_INVOCATION:+$ATTEST_EXAMPLE_INVOCATION.}XXXXXX")
 export OMARCHY_VM_ROOT
 # shellcheck disable=SC2329 # called by the EXIT trap
 stop_vms() {
