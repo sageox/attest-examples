@@ -262,7 +262,8 @@ export function instancePool(
 	/** `fixture/dokploy.sh reset <name>` in the background; the instance is skipped until it finishes. */
 	function recycle(instance: PoolInstance): void {
 		if (recycling.has(instance.name)) return;
-		mkdirSync(stateDir, { recursive: true });
+		if (!process.env.ATTEST_EXAMPLE_INVOCATION)
+			mkdirSync(stateDir, { recursive: true });
 		const logFile = join(stateDir, `recycle-${instance.name}.log`);
 		const done = new Promise<void>((resolve) => {
 			const log = openSync(logFile, "a");

@@ -10,6 +10,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { project } from "./project.mjs";
 import { runIds } from "./run-ids.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -25,6 +26,7 @@ function attest(args) {
 			stdio: ["inherit", "pipe", "pipe"],
 			env: {
 				...process.env,
+				DOKPLOY_PROJECT: project,
 				// Every shipped scenario is deterministic and spends no tokens, but
 				// Attest refuses a browser run without a model key, so any value works.
 				ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || "unused",
