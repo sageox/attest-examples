@@ -8,9 +8,11 @@
   },
   "scripts": {
     "up": "scripts/ha.sh up",
+    "up:all": "node scripts/full.mjs up",
+    "down:all": "node scripts/full.mjs down",
     "up:os": "scripts/haos.sh up",
     "down": "scripts/ha.sh down",
-    "check": "tsc -p tests/bdd && attest compile --app tests/bdd --strict",
+    "check": "npm run test:scripts && tsc -p tests/bdd && attest compile --app tests/bdd --strict",
     "test": "node scripts/bdd.mjs",
     "export": "node scripts/export-run.mjs",
     "ha:up": "scripts/ha.sh up",
@@ -22,7 +24,7 @@
     "bdd": "node scripts/bdd.mjs",
     "report": "attest report --app tests/bdd",
     "typecheck": "tsc -p tests/bdd",
-    "test:scripts": "node --test scripts/"
+    "test:scripts": "node --test \"scripts/*.test.mjs\""
   },
   "dependencies": {
     "@sageox/attest": "^0.2.0"

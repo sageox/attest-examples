@@ -252,6 +252,23 @@ prepare_mocks() {
   compose exec -T ollama ollama create "${OLLAMA_SUITE_MODEL}" -f /modelfiles/Modelfile </dev/null >/dev/null 2>&1 || die "ollama could not create ${OLLAMA_SUITE_MODEL}"
   # Load it now: the first scenario would otherwise wait for the load.
   compose exec -T ollama ollama run "${OLLAMA_SUITE_MODEL}" --think=false 'Reply with OK.' </dev/null >/dev/null 2>&1 || die "ollama could not run ${OLLAMA_SUITE_MODEL}"
+  # Compose waits for healthchecks. These three Wyoming services have none,
+  # and may still be downloading models when their containers start.
+  if [ -n "${ATTEST_EXAMPLE_INVOCATION:-}" ]; then
+    compose exec -T ready python3 - <<'PYTHON' || die 'local speech services did not become ready'
+import socket, time
+deadline = time.monotonic() + 300
+for host, port in [('piper', 10200), ('whisper', 10300), ('openwakeword', 10400)]:
+    while True:
+        try:
+            with socket.create_connection((host, port), timeout=3):
+                break
+        except OSError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(2)
+PYTHON
+  fi
 }
 
 cmd_up() {

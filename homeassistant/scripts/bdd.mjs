@@ -38,7 +38,11 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, matchesGlob, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { writeLastTest } from './run-list.mjs';
+import { fixtures, fullProject } from './full.mjs';
+import { runIdsOf, writeLastTest } from './run-list.mjs';
+
+const full = fullProject();
+if (full) process.env.HA_PROJECT = full;
 
 const RESTART_TAG = '@restart';
 const FINDING_TAG = '@finding';
@@ -170,11 +174,11 @@ const onlyTagged = (tag) => (runnable) => {
 };
 
 const results = [];
-// Rewritten after every pass, so an interrupted test still lists the runs
-// that finished. Passes that never reached exec contribute no id.
+// A standalone test keeps each finished ID as it goes. A full run only
+// releases IDs once all three passes have finished.
 const record = (result) => {
   results.push(result);
-  writeLastTest(results);
+  if (!full) writeLastTest(results);
 };
 writeLastTest(results);
 record(
@@ -203,6 +207,7 @@ record(
 // pass starts from freshly reset instances.
 // BDD_SKIP_FINDINGS_RESET=1 skips it (instances you just reset yourself).
 async function resetInstances() {
+  if (full) return fixtures('reset');
   if (process.env.BDD_SKIP_FINDINGS_RESET) return;
   process.stdout.write('\nbdd: resetting instances so known failures start from a clean state\n');
   const reset = await run('bash', ['scripts/ha.sh', 'reset'], {});
@@ -242,4 +247,13 @@ if (ran.length === 0) {
 // Worst code wins, with "a scenario failed" (4) outranked only by the harness
 // failing to do its job (2) or stale artifacts (3).
 const codes = ran.map((result) => (result.expectedToFail && result.code === 4 ? 0 : result.code));
-process.exit(codes.includes(2) ? 2 : codes.includes(3) ? 3 : codes.includes(4) ? 4 : Math.max(0, ...codes));
+const exitCode = codes.includes(2) ? 2 : codes.includes(3) ? 3 : codes.includes(4) ? 4 : Math.max(0, ...codes);
+// Keep incomplete batches local. last-bdd.json still records everything that ran.
+if (full) {
+  if (new Set(runIdsOf(results)).size !== 3 || codes.some((code) => code !== 0 && code !== 4)) {
+    console.error('bdd: incomplete suite, withholding publication');
+    process.exit(exitCode === 3 ? 3 : 2);
+  }
+  writeLastTest(results);
+}
+process.exit(exitCode);
