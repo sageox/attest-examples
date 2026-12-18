@@ -28,20 +28,20 @@ flowchart LR
 | Ada closes a window from the keybindings help | [`keybindings.feature`](acceptance/features/keybindings.feature) | The keybindings help searched for "Close window", then the empty desktop |
 | Ada takes a screenshot of a window | [`capture.feature`](acceptance/features/capture.feature) | Omarchy's capture overlay over the Calculator, then the "saved" notification |
 
-Twelve more scenarios under [`acceptance/features/bugs/`](acceptance/features/bugs/) come in pairs. Six, tagged `@bug`, state what a user should get and fail on Omarchy 4.6.0; each has a `@control` beside it, the same steps with one thing changed, which passes. [BUGS.md](BUGS.md) lists them with their upstream issues.
+Fourteen more scenarios under [`acceptance/features/bugs/`](acceptance/features/bugs/) come in pairs. The seven `@bug` scenarios describe expected behaviour and fail on Omarchy 4.6.0. Each has a passing `@control` that changes one thing. [BUGS.md](BUGS.md) lists them with their upstream issues.
 
 The windows in these scenarios are Omarchy's own graphical apps (Files, Write, the Calculator), opened with their keybindings; no scenario uses a terminal. Every verdict is read from the desktop's state (Hyprland's windows and layers, Omarchy's own commands, a saved file, the clipboard), never from pixels. The screenshots are evidence for a person.
 
 Targets Omarchy 4.6.0 (aarch64) on Hyprland 0.57. Every step keeps a screenshot: about 400 for the whole suite.
 
-| Run | Scenarios | Result | Wall clock, 4 VMs at once |
+| Run | Scenarios | Expected result | Wall clock, 4 VMs at once |
 |---|---|---|---|
-| `npm test` | all 26 | 20 pass, the 6 `@bug` scenarios fail, exit code 4 | about 3.5 minutes |
+| `npm test` | all 28 | 21 pass, the 7 `@bug` scenarios fail, exit code 4 | about 3.5 minutes |
 | `npm test -- 'features/*.feature'` | the 14 above | all pass, exit code 0 | about 1 minute 45 s |
-| `npm test -- features/bugs` | the 12 in pairs | 6 pass, 6 fail, exit code 4 | about 1 minute 45 s |
+| `npm test -- features/bugs` | the 14 in pairs | 7 pass, 7 fail, exit code 4 | about 1 minute 45 s |
 | `npm test -- features/desktop.feature` | 1 | passes | about 18 s |
 
-One scenario takes 18 to 40 s, of which about 12 s is its VM booting. Measured on an Apple M5 Max.
+One scenario takes 18 to 40 s, of which about 12 s is its VM booting. The timings above were measured on an Apple M5 Max before adding the Quake console pair.
 
 ## What it does not cover
 
@@ -68,7 +68,7 @@ From the repository root, with the example runner:
 ./example omarchy install  # npm ci from public npm
 ./example omarchy check    # type check, attest compile --strict and the unit tests; needs no VM
 ./example omarchy up       # check the host tools; build the base image if there is none (once, tens of minutes)
-./example omarchy test     # compile, then run every scenario, one throwaway VM each; ends with exit code 4 because the six @bug scenarios fail
+./example omarchy test     # compile, then run every scenario, one throwaway VM each; ends with exit code 4 because the seven @bug scenarios fail
 ./example omarchy export   # freeze that run for publishing
 ./example omarchy down     # stop any VM a killed run left behind
 ```

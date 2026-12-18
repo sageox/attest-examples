@@ -14,6 +14,7 @@ import { exactly } from "./launcher.js";
 import { verbs as lock } from "./lock.js";
 import { verbs as menu } from "./menu.js";
 import { verbs as notifications } from "./notifications.js";
+import { verbs as quake } from "./quake.js";
 import { sideOf, verbs as windows } from "./windows.js";
 
 type Action = { executor: string; kind: string; payload: Record<string, unknown> };
@@ -180,6 +181,22 @@ describe("windows driver: which side the focused window is on", () => {
       },
     });
     expect(await settled(windows.swap(ctx, { direction: "left" }))).toEqual({ from: "right", to: "left" });
+  });
+});
+
+describe("Quake console driver", () => {
+  it("ignoresTheMappedWindowOfAHiddenConsole", async () => {
+    const workspace = { name: "special:qconsole" };
+    let visible = false;
+    const { ctx } = scriptedDesktop({
+      clients: [client("0xa", { workspace, size: [1200, 600] })],
+      commands: {
+        "hyprctl -j monitors": () => JSON.stringify([{ specialWorkspace: visible ? workspace : { name: "" } }]),
+      },
+    });
+    expect((await quake.measure(ctx)).ratio).toBeNull();
+    visible = true;
+    expect((await quake.measure(ctx)).ratio).toBe("2:1");
   });
 });
 
