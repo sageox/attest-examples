@@ -11,6 +11,7 @@ Worked examples of [SageOx Attest](https://github.com/sageox/attest): behavior s
 | [`gastown-wasteland`](gastown-wasteland/) | [gastownhall/wasteland](https://github.com/gastownhall/wasteland) | [sageox.ai/team/team_lo65btqo73](https://sageox.ai/team/team_lo65btqo73) | `./example gastown-wasteland all` |
 | [`homeassistant`](homeassistant/) | [home-assistant/core](https://github.com/home-assistant/core) | [sageox.ai/team/homeassistant](https://sageox.ai/team/homeassistant) | `./example homeassistant all` |
 | [`omarchy`](omarchy/) | [omacom/omarchy](https://github.com/omacom/omarchy) | [sageox.ai/team/team_sm69io975b](https://sageox.ai/team/team_sm69io975b) | `./example omarchy all` |
+| [`temporal-ui`](temporal-ui/) | [temporalio/ui](https://github.com/temporalio/ui) | [sageox.ai/team/team_fzqvy7yt9b](https://sageox.ai/team/team_fzqvy7yt9b) | `./example temporal-ui all` |
 <!-- examples:end -->
 
 Examples are independent test suites. They are not affiliated with or endorsed by the projects they test.
@@ -19,7 +20,7 @@ Examples are independent test suites. They are not affiliated with or endorsed b
 
 Once per machine, install Node.js 22.15+ and [ox](https://github.com/sageox/ox) 0.29.0+ and run `ox login`. Confirm the destination team and repository in [examples.json](examples.json) and that you're a team admin. The runner checks the CLI flags, endpoint and sign-in. SageOx checks write access at upload time.
 
-Once per project, run `./example <name> install` and follow its README for host tools, images and network requirements. Wasteland and Dokploy expose disposable services on your network. Use a trusted network.
+Once per project, run `./example <name> install` and follow its README for host tools, images and network requirements. Wasteland, Dokploy and Temporal UI expose disposable services on your network. Use a trusted network.
 
 Then use one command from the table above. For example:
 

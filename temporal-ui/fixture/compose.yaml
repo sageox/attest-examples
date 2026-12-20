@@ -1,0 +1,34 @@
+# Temporal's own images, unmodified: the dev server (`temporal server
+# start-dev`, SQLite visibility) and the standalone Web UI pointed at it. Both
+# publish on loopback only; the gate (gate.mjs) is what the browser reaches.
+name: ${COMPOSE_PROJECT_NAME:-attest-temporal-ui}
+
+services:
+  temporal:
+    image: temporalio/temporal:${TEMPORAL_VERSION:-1.11.0}
+    command:
+      - server
+      - start-dev
+      - --headless
+      - --ip
+      - 0.0.0.0
+      - --log-level
+      - warn
+    ports:
+      - "127.0.0.1:${TEMPORAL_GRPC_PORT:-14282}:7233"
+
+  ui:
+    image: temporalio/ui:${TEMPORAL_UI_VERSION:-2.61.0}
+    depends_on:
+      - temporal
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_UI_PORT: "8080"
+      # The image marks its _csrf cookie Secure by default. The session browser
+      # reaches the UI over plain HTTP at a LAN address, where a Secure cookie is
+      # dropped, so every write action (terminate, signal, start, batch) would
+      # fail with 400 "missing csrf token". `temporal server start-dev` sets the
+      # same flag for its built-in UI. The CSRF check itself stays on.
+      TEMPORAL_CSRF_COOKIE_INSECURE: "true"
+    ports:
+      - "127.0.0.1:${TEMPORAL_UI_HOST_PORT:-14281}:8080"

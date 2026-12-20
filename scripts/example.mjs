@@ -134,8 +134,9 @@ function install(dir) {
   return execute(pm, argv, dir);
 }
 
-// Wasteland supports its own checkpoint because it pins a newer Attest
-// browser image than the other examples. Respect explicitly named builds.
+// Wasteland and Temporal UI support their own checkpoint because they pin a
+// newer Attest browser image than the other examples. Respect explicitly
+// named builds.
 export function wastelandCheckpoint(version, images, override) {
   const pinned = `attest-base-${version.replaceAll(".", "-")}`;
   return override || (images.has(pinned) ? pinned : "attest-base");
@@ -153,12 +154,12 @@ function checkSetup(name, dir, full) {
   const bin = join(dir, name === "dokploy" ? "e2e" : "", "node_modules/.bin/attest");
   if ((pkg.dependencies?.["@sageox/attest"] || pkg.devDependencies?.["@sageox/attest"]) && !existsSync(bin))
     throw new Error(`Install dependencies: ./example ${name} install`);
-  if (["gastown-wasteland", "homeassistant", "dokploy"].includes(name)) {
+  if (["gastown-wasteland", "temporal-ui", "homeassistant", "dokploy"].includes(name)) {
     const result = spawnSync("shuru", ["checkpoint", "list"], { cwd: dir, encoding: "utf8", timeout: 15000 });
     if (result.status !== 0) throw new Error(`Check Shuru with shuru checkpoint list. See ${name}/README.md`);
     const images = new Set(result.stdout.split("\n").map((line) => line.trim().split(/\s+/)[0]));
     let image = "attest-base";
-    if (name === "gastown-wasteland") {
+    if (name === "gastown-wasteland" || name === "temporal-ui") {
       image = wastelandCheckpoint(pkg.dependencies["@sageox/attest"], images, process.env.ATTEST_CHECKPOINT);
       process.env.ATTEST_CHECKPOINT = image;
     }

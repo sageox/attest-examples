@@ -98,6 +98,7 @@ export function verifyExport(dir, { id, cases, hash }, full) {
     "gastown-wasteland": ["wasteland_revision"],
     dokploy: ["dokploy_version", "dokploy_image"],
     homeassistant: ["ha_version"],
+    "temporal-ui": ["temporal_ui_version", "temporal_server_version"],
   }[basename(dir)] ?? [];
   if (run.source_run_id !== id || run.extensions?.["attest.corpus_hash"] !== hash ||
       (full && required.some((key) => !run.extensions[key])))
