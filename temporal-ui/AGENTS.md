@@ -36,7 +36,8 @@
 | `page.ts` | Opening a workflow from the list; its heading and status; what Temporal records |
 | `filters.ts` | Column filters, quick views, saved views, the list's address |
 | `details.ts` | A workflow's failure, pending activities, children, run chain, times |
-| `actions.ts` | Terminate, signal, batch actions, the Start Workflow form |
+| `actions.ts` | Terminate, cancel, reset, signal, Update, batch actions, the Start Workflow form |
+| `schedules.ts` | A schedule's page: Trigger, Pause, Recent Runs, its note |
 
 ## Proving a scenario
 

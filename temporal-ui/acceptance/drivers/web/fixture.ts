@@ -8,7 +8,7 @@ import { control, namespace, origin, goto, waitFor } from "./ui.js";
 
 /** One entry the fixture's seeder understands (fixture/store.mjs). */
 interface Seed extends JsonObject {
-  kind: "order" | "report" | "batch";
+  kind: "order" | "report" | "batch" | "schedule";
   id: string;
 }
 
@@ -50,11 +50,19 @@ const BACKLOG: Seed[] = [
   { kind: "order", id: "order-1201", outcome: "awaits-approval" },
 ];
 
+/**
+ * "A nightly report schedule": a quiet day, plus a schedule that starts the
+ * nightly report once a day at an hour far from now, so the only runs a
+ * scenario sees are the ones a person starts.
+ */
+const NIGHTLY_SCHEDULE: Seed[] = [...QUIET_DAY, { kind: "schedule", id: "nightly-report" }];
+
 /** Named datasets a step can ask for. */
 const DATASETS: Record<string, Seed[]> = {
   "a day of orders": DAY_OF_ORDERS,
   "a quiet day": QUIET_DAY,
   "a backlog of approvals": BACKLOG,
+  "a nightly report schedule": NIGHTLY_SCHEDULE,
 };
 
 interface Seeded extends JsonObject {
@@ -93,6 +101,15 @@ export const verbs = {
   },
 
   /**
+   * Deploys the shipping-label fix to this scenario's worker, as the team
+   * would ship it: workflows already failed stay failed, and a label made
+   * after this succeeds.
+   */
+  async deployFix(ctx: VerbContext) {
+    return await control<{ deployed: boolean }>(ctx, "POST", "/__attest/fix", { namespace: namespace(ctx) });
+  },
+
+  /**
    * Opens the namespace's workflows list, as a bookmark would, and waits until
    * it shows its rows. Reloads once if it does not: on a browser's first visit,
    * Chromium in the session VM sometimes gets ERR_CONNECTION_REFUSED for one to
@@ -119,5 +136,6 @@ export const verbs = {
 
 export const verbsMeta = {
   prepare: { title: "Start from a fresh namespace" },
+  deployFix: { title: "Deploy the shipping-label fix" },
   openWorkflows: { title: "Open the workflows list" },
 };

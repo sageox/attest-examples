@@ -37,9 +37,13 @@ Riley is on call for an invented online store. Every scenario starts from a name
 | Workflow page | Follow a report from its first run to its latest | Continue-as-new chains, new in 2.61 ([ui#4195](https://github.com/temporalio/ui/pull/4195)) |
 | Workflow page | Read a start time in UTC, then in Tokyo | Times reported to ignore the chosen zone ([ui#4197](https://github.com/temporalio/ui/issues/4197), open) |
 | Act | Terminate a runaway order and record why | List and page disagreed after terminate ([ui#2826](https://github.com/temporalio/ui/issues/2826)) |
+| Act | Cancel a paid order and see the customer refunded | Cancel runs the order's cleanup; Terminate skips it, and people confuse the two |
+| Act | Rewind a failed order to just after its payment, once the fix ships | Reset points changed in 2.61 ([ui#4295](https://github.com/temporalio/ui/pull/4295)); the wrong point charges the card twice |
+| Act | Move a waiting order to express with an Update; be told why a packed one refuses | A refused Update leaves no mark on the history, and only the dialog says why |
 | Act | Approve a waiting order with a signal | Signal input swallowed keystrokes ([ui#3747](https://github.com/temporalio/ui/issues/3747), open) |
 | Act | Terminate both stuck orders at once; terminate only what the list is narrowed to | A batch that dropped its filter caused a real incident ([ui#2602](https://github.com/temporalio/ui/issues/2602)) |
 | Act | Start a copy of a shipped order under a new ID; be pointed to one already running | "Start Workflow Like This One" has an open report ([ui#2516](https://github.com/temporalio/ui/issues/2516)); the form is the most requested ([ui#2915](https://github.com/temporalio/ui/issues/2915)) |
+| Schedules | Run the nightly report now; pause it during an incident, with a note | Recent Runs showed the wrong run ([ui#3289](https://github.com/temporalio/ui/issues/3289)); a Paused badge looked like Running ([ui#3916](https://github.com/temporalio/ui/issues/3916)) |
 
 A scenario that fails because the Web UI misbehaves stays in the suite, tagged `@finding`, with the behavior and run named above it.
 
@@ -47,7 +51,7 @@ A scenario that fails because the Web UI misbehaves stays in the suite, tagged `
 |---|---|
 | Web UI | `temporalio/ui:2.61.0` by default; `TEMPORAL_UI_VERSION=<tag>` for another |
 | Server | `temporalio/temporal:1.11.0` (`server start-dev`, Server 1.33.0, SQLite visibility); `TEMPORAL_VERSION=<tag>` |
-| Scenarios | 19, deterministic, no model calls |
+| Scenarios | 25, deterministic, no model calls |
 
 ## The store's data
 
@@ -63,6 +67,21 @@ A scenario that fails because the Web UI misbehaves stays in the suite, tagged `
 | order-1006, order-1007 | Canceled; terminated as a duplicate | Canceled, Terminated |
 | report-nightly | Continues as new twice | 2 Continued as New, then Completed |
 | batch-77 | Ships two child orders | Completed |
+
+Smaller datasets serve the other scenarios:
+
+| Dataset | Holds |
+|---|---|
+| A quiet day, plus one order | order-1001 shipped, order-1003 waiting, and an order that is paid and waiting for the carrier, rejected by the carrier until the label fix ships, or stuck on a bug |
+| A backlog of approvals | order-1101, order-1102 and order-1201, all waiting for approval |
+| A nightly report schedule | A quiet day, plus "nightly-report", set to fire twelve hours from now so it never fires mid-run |
+
+<details>
+<summary>The payment ledger behind the refund and charge checks</summary>
+
+The activities record every charge and refund in the fixture's memory (`fixture/outside-world.mjs`). A check reads that ledger through the gate, because a workflow's history can't show a double charge: a reset to the wrong point repeats the charge in a new run that replaces the old one.
+
+</details>
 
 <details>
 <summary>The order stuck on a bug in its code</summary>
@@ -112,7 +131,8 @@ npm run down
 | Piece | What it is |
 |---|---|
 | `fixture/compose.yaml` | Temporal's dev server and Web UI containers, on loopback ports 14282 and 14281 |
-| `fixture/workflows.ts`, `activities.mjs` | The store: orders, a nightly report, a batch; each outcome chosen by its input |
+| `fixture/workflows.ts`, `activities.mjs` | The store: orders, a nightly report, a batch; each outcome chosen by its input. A canceled order refunds what it charged |
+| `fixture/outside-world.mjs` | What happens outside Temporal: the payment processor's charges and refunds, and whether the label fix is deployed |
 | `fixture/store.mjs` | Creates a namespace per scenario, runs the worker, seeds workflows and waits until Temporal lists each in its final state |
 | `fixture/gate.mjs` | In front of the Web UI. Forwards every request unchanged, logs the UI's API calls, and adds `/__attest/` control routes |
 

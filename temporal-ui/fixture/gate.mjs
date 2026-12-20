@@ -6,7 +6,9 @@
 //   GET  /__attest/health                    the gate answers; the Temporal server and UI versions it fronts
 //   POST /__attest/namespace                 {label}: a new namespace for one scenario, with the store's worker polling it
 //   POST /__attest/seed                      {namespace, workflows}: start them, return once each is in its state and listed so
-//   GET  /__attest/workflow?namespace=&id=   what Temporal holds for that workflow's latest run
+//   GET  /__attest/workflow?namespace=&id=   what Temporal holds for that workflow's latest run, and its payments
+//   GET  /__attest/schedule?namespace=&id=   what Temporal holds for that schedule: paused, its note, its runs
+//   POST /__attest/fix                       {namespace}: deploy the shipping-label fix to that namespace's worker
 //   GET  /__attest/exchanges?prefix=&since=  the Web UI API requests the browser made, and when each answer reached it
 //
 //   node fixture/gate.mjs --port 14280 --ui http://127.0.0.1:14281 --temporal 127.0.0.1:14282
@@ -90,6 +92,14 @@ async function control(req, res, url) {
   if (route === "GET /__attest/workflow") {
     const namespace = namespaceParam(url.searchParams.get("namespace"));
     return sendJson(res, 200, await store.describe(namespace, String(url.searchParams.get("id") ?? "")));
+  }
+  if (route === "GET /__attest/schedule") {
+    const namespace = namespaceParam(url.searchParams.get("namespace"));
+    return sendJson(res, 200, await store.describeSchedule(namespace, String(url.searchParams.get("id") ?? "")));
+  }
+  if (route === "POST /__attest/fix") {
+    const body = await readJson(req);
+    return sendJson(res, 200, store.deployFix(namespaceParam(body.namespace)));
   }
   if (route === "GET /__attest/exchanges") {
     const prefix = url.searchParams.get("prefix") ?? "";

@@ -1,10 +1,11 @@
 import type { VerbContext } from "@sageox/attest";
 
 import { readHeader } from "./page.js";
-import { byText, click, exchanges, fill, goto, namespace, origin, press, read, ready, settle, sleep, waitFor, waitForPath } from "./ui.js";
+import { byText, click, control, exchanges, fill, goto, namespace, origin, press, read, ready, settle, sleep, waitFor, waitForPath } from "./ui.js";
 
-// Acting on workflows: Terminate and Send a Signal from a workflow's page,
-// the list's batch Terminate, and the Start Workflow form. Each verb does
+// Acting on workflows: Terminate, Request Cancellation, Reset, Send a Signal
+// and Send an Update from a workflow's page, the list's batch Terminate, and the Start
+// Workflow form. Each verb does
 // what a person does, then says what the page answered and what the Web UI
 // asked Temporal for, so a refused write names its cause.
 
@@ -14,6 +15,16 @@ const CONFIRM = '[data-testid="confirm-modal-button"]';
 // Each dialog is drawn twice as well; only the one a person opened is [open].
 const TERMINATE_DIALOG = 'dialog[data-testid="terminate-confirmation-modal"][open]';
 const SIGNAL_DIALOG = 'dialog[data-testid="signal-confirmation-modal"][open]';
+const CANCEL_DIALOG = 'dialog[data-testid="cancel-confirmation-modal"][open]';
+const UPDATE_DIALOG = 'dialog[data-testid="update-confirmation-modal"][open]';
+// The Web UI's toasts carry no stable id unless the caller names one; an
+// Update's success toast doesn't, so it is found by its text.
+const UPDATE_ACCEPTED = "Update successful";
+const RESET_DIALOG = 'dialog[data-testid="reset-confirmation-modal"][open]';
+const RESET_ALERT = '[data-testid="workflow-reset-alert"]';
+// The page's primary action: Request Cancellation while running, Reset once
+// closed. Neither carries a test id; the More Actions menu holds the rest.
+const PRIMARY_ACTION = "main button";
 const BATCH_DIALOG = 'dialog[data-testid="batch-terminate-confirmation"][open]';
 const ROWS = '[data-testid="workflows-summary-configurable-table-row"]';
 // The Start form's JSON input is a CodeMirror editor (contenteditable), not a field.
@@ -157,6 +168,156 @@ export const verbs = {
     const confirmed = await waitFor(ctx, { selector: "#workflow-termination-success-toast" }, "Wait for the page to confirm", TOAST_PATIENCE_MS);
     const answered = await answerTo(ctx, new RegExp(`/workflows/${escapeRegex(id)}/terminate$`), since);
     return { id, confirmed, answered };
+  },
+
+  /**
+   * Requests cancellation of the open workflow from its page's primary
+   * button and confirms. Unlike Terminate, the workflow hears the request
+   * and runs its own cleanup before it stops.
+   */
+  async cancel(ctx: VerbContext) {
+    const { id } = await readHeader(ctx, "Read which workflow is open");
+    const since = await mark(ctx);
+    await settle(ctx, () => readHeader(ctx, "Read the workflow's status"));
+    await click(ctx, await byText(ctx, PRIMARY_ACTION, "Request Cancellation", "the Request Cancellation button"), "Click Request Cancellation");
+    await ready(ctx, CANCEL_DIALOG, "Wait for the Cancel Workflow dialog");
+    await click(ctx, `${CANCEL_DIALOG} ${CONFIRM}`, "Confirm the cancellation");
+    const confirmed = await waitFor(ctx, { selector: "#workflow-cancelation-success-toast" }, "Wait for the page to confirm", TOAST_PATIENCE_MS);
+    const answered = await answerTo(ctx, new RegExp(`/workflows/${escapeRegex(id)}/cancel$`), since);
+    return { id, confirmed, answered };
+  },
+
+  /**
+   * Resets the open, closed workflow to the first completed workflow task
+   * after the activity `after` finished, giving `reason`. The dialog lists
+   * event IDs only, so the verb reads the run's history (through the
+   * fixture) for the ID a person would find in the Event History, then
+   * picks it from the dialog's list. Done when the page says it was reset.
+   */
+  async reset(ctx: VerbContext, body: { after: string; reason: string }) {
+    const { id } = await readHeader(ctx, "Read which workflow is open");
+    const record = await control<{ resetPoints: { eventId: string; after: string }[] }>(ctx, "GET", "/__attest/workflow", null, {
+      namespace: namespace(ctx),
+      id,
+    });
+    const point = record.resetPoints.find((p) => p.after === body.after);
+    if (!point) throw new Error(`${id} has no completed workflow task after ${body.after}; history has ${JSON.stringify(record.resetPoints)}`);
+    const option = `${point.eventId} - WorkflowTaskCompleted`;
+    const since = await mark(ctx);
+    await settle(ctx, () => readHeader(ctx, "Read the workflow's status"));
+    await click(ctx, await byText(ctx, PRIMARY_ACTION, "Reset", "the Reset button"), "Click Reset");
+    await ready(ctx, RESET_DIALOG, "Wait for the Reset Workflow dialog");
+    await click(ctx, `${RESET_DIALOG} [data-testid="workflow-reset-event-id-select-button"]`, "Open the list of reset points");
+    await click(ctx, await byText(ctx, `${RESET_DIALOG} [role="option"]`, option, `the reset point ${option}`), `Pick ${option}`);
+    await fill(ctx, `${RESET_DIALOG} #reset-reason`, body.reason, "Give the reason");
+    await click(ctx, `${RESET_DIALOG} ${CONFIRM}`, "Confirm the reset");
+    // No toast for a reset: the page says so in an alert that links the new run.
+    const confirmed = await waitFor(ctx, { selector: RESET_ALERT }, "Wait for the page to say it was reset", TOAST_PATIENCE_MS);
+    const answered = await answerTo(ctx, new RegExp(`/workflows/${escapeRegex(id)}/reset$`), since);
+    return { id, eventId: point.eventId, confirmed, answered };
+  },
+
+  /**
+   * Sends the open workflow the Update `name`, with no payload, and reads
+   * the answer: the page's "Update successful", or the workflow's refusal,
+   * which the dialog shows and keeps open. As with a signal, the dialog
+   * offers the worker's Update names in a list when it knows them.
+   */
+  async update(ctx: VerbContext, body: { name: string }) {
+    const { id } = await readHeader(ctx, "Read which workflow is open");
+    const since = await mark(ctx);
+    await pickAction(ctx, "update-button", "Send an Update");
+    await ready(ctx, UPDATE_DIALOG, "Wait for the Send an Update dialog");
+    const { value: form } = await settle(ctx, () =>
+      read<{ picker: boolean }>(
+        ctx,
+        `(root) => {
+          const dialog = root.querySelector(${JSON.stringify(UPDATE_DIALOG)});
+          const shown = (el) => !!el && el.getBoundingClientRect().width > 0;
+          return { picker: shown(dialog?.querySelector('[data-testid="update-select-button"]')) };
+        }`,
+        { type: "object", properties: { picker: { type: "boolean" } }, required: ["picker"], additionalProperties: false },
+        "Read how the dialog asks for the Update",
+      ),
+    );
+    if (form.picker) {
+      await click(ctx, `${UPDATE_DIALOG} [data-testid="update-select-button"]`, "Open the Update list");
+      await click(ctx, await byText(ctx, `${UPDATE_DIALOG} [role="option"]`, body.name, `the Update ${body.name}`), `Pick ${body.name}`);
+    } else {
+      await fill(ctx, `${UPDATE_DIALOG} #update-name`, body.name, "Type the Update's name");
+    }
+    await click(ctx, `${UPDATE_DIALOG} ${CONFIRM}`, "Submit the Update");
+    const deadline = Date.now() + TOAST_PATIENCE_MS;
+    let answer = { accepted: false, refusal: "" };
+    for (;;) {
+      answer = await read<{ accepted: boolean; refusal: string }>(
+        ctx,
+        `(root) => {
+          const text = (el) => (el?.textContent || "").replace(/\s+/g, " ").trim();
+          const accepted = [...document.querySelectorAll('[role="status"], [aria-live]')].some((el) => text(el).includes(${JSON.stringify(UPDATE_ACCEPTED)}));
+          const dialog = root.querySelector(${JSON.stringify(UPDATE_DIALOG)});
+          const refusal = [...(dialog?.querySelectorAll('div.alert[role="alert"]') ?? [])].map((a) => text(a.querySelector("p"))).find(Boolean) || "";
+          return { accepted, refusal };
+        }`,
+        {
+          type: "object",
+          properties: { accepted: { type: "boolean" }, refusal: { type: "string" } },
+          required: ["accepted", "refusal"],
+          additionalProperties: false,
+        },
+        "Read the workflow's answer",
+      );
+      if (answer.accepted || answer.refusal || Date.now() >= deadline) break;
+      await sleep(250);
+    }
+    const answered = await answerTo(ctx, new RegExp(`/workflows/${escapeRegex(id)}/update/${escapeRegex(body.name)}$`), since);
+    return {
+      id,
+      chosen: form.picker ? "from the list" : "typed",
+      outcome: answer.accepted ? "accepted" : answer.refusal ? "refused" : "no answer",
+      refusal: answer.refusal,
+      answered,
+    };
+  },
+
+  /**
+   * What the Send an Update dialog shows once the workflow has answered:
+   * whether it is still open (it closes on success) and the refusal it
+   * shows, if any.
+   */
+  async updateAnswer(ctx: VerbContext) {
+    const { value, settled } = await settle(ctx, () =>
+      read<{ open: boolean; refusal: string }>(
+        ctx,
+        `(root) => {
+          const text = (el) => (el?.textContent || "").replace(/\\s+/g, " ").trim();
+          const dialog = root.querySelector(${JSON.stringify(UPDATE_DIALOG)});
+          const refusal = [...(dialog?.querySelectorAll('div.alert[role="alert"]') ?? [])].map((a) => text(a.querySelector("p"))).find(Boolean) || "";
+          return { open: !!dialog, refusal };
+        }`,
+        { type: "object", properties: { open: { type: "boolean" }, refusal: { type: "string" } }, required: ["open", "refusal"], additionalProperties: false },
+        "Read the Update dialog",
+      ),
+    );
+    return { settled, open: value.open, refusal: value.refusal };
+  },
+
+  /** Follows the reset alert's link to the run the reset started, as a person does. */
+  async openResetRun(ctx: VerbContext) {
+    const { id } = await readHeader(ctx, "Read which workflow is open");
+    // The old run's page may already carry a run ID in its address, so wait
+    // for the one the alert links to, not for any run.
+    const { href } = await read<{ href: string }>(
+      ctx,
+      `(root) => ({ href: root.querySelector(${JSON.stringify(`${RESET_ALERT} a`)})?.getAttribute("href") ?? "" })`,
+      { type: "object", properties: { href: { type: "string" } }, required: ["href"], additionalProperties: false },
+      "Read where the reset alert links",
+    );
+    const run = /\/workflows\/[^/]+\/([^/?]+)/.exec(href)?.[1];
+    if (!run) throw new Error(`the reset alert links to "${href}", not to a run`);
+    await click(ctx, `${RESET_ALERT} a`, "Follow the link to the new run");
+    const moved = await waitForPath(ctx, `/namespaces/[^/]+/workflows/${escapeRegex(id)}/${escapeRegex(run)}(/[a-z-]+)?(\\?.*)?$`, "Wait for the new run's page");
+    return { id, run, opened: moved.satisfied };
   },
 
   /**
@@ -389,6 +550,11 @@ export const verbs = {
 
 export const verbsMeta = {
   terminate: { title: "Terminate the workflow" },
+  cancel: { title: "Request the workflow's cancellation" },
+  reset: { title: "Reset the workflow to a point in its history" },
+  openResetRun: { title: "Open the run the reset started" },
+  update: { title: "Send the workflow an Update" },
+  updateAnswer: { title: "Read the Update's answer" },
   signal: { title: "Send the workflow a signal" },
   terminateListed: { title: "Terminate every listed workflow" },
   start: { title: "Start a workflow from the form" },

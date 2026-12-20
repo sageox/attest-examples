@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { Client, Connection } from "@temporalio/client";
 import { NativeConnection, Worker, bundleWorkflowCode } from "@temporalio/worker";
 import * as activities from "./activities.mjs";
+import { deployLabelFix, paymentsFor } from "./outside-world.mjs";
 
 export const TASK_QUEUE = "orders";
 
@@ -111,7 +112,16 @@ export async function openStore(address) {
     const expect =
       then === "cancel" ? "CANCELLED"
       : then === "terminate" ? "TERMINATED"
-      : { ships: "COMPLETED", declined: "FAILED", "awaits-approval": "RUNNING", "gateway-down": "RUNNING", "times-out": "TIMED_OUT", "bug-in-code": "RUNNING" }[outcome];
+      : {
+          ships: "COMPLETED",
+          declined: "FAILED",
+          "awaits-approval": "RUNNING",
+          "awaits-pickup": "RUNNING",
+          "gateway-down": "RUNNING",
+          "label-rejected": "FAILED",
+          "times-out": "TIMED_OUT",
+          "bug-in-code": "RUNNING",
+        }[outcome];
     if (!expect) throw new Error(`order ${id}: unknown outcome ${outcome}`);
     const input = { orderId: id, outcome: outcome === "times-out" ? "never-finishes" : outcome };
     return {
@@ -126,6 +136,8 @@ export async function openStore(address) {
       timeout: outcome === "times-out" ? "2 seconds" : undefined,
       pendingRetries: outcome === "gateway-down",
       reportedProblem: outcome === "bug-in-code",
+      // Running either way; a scenario about a paid order needs the charge taken first.
+      paid: outcome === "awaits-pickup",
     };
   }
 
@@ -138,7 +150,9 @@ export async function openStore(address) {
   async function seed(namespace, entries) {
     if (!workers.has(namespace)) throw new Error(`no fixture namespace ${namespace}`);
     const temporal = client(namespace);
-    const plans = entries.map(plan);
+    const schedules = entries.filter((entry) => entry.kind === "schedule");
+    const plans = entries.filter((entry) => entry.kind !== "schedule").map(plan);
+    for (const entry of schedules) await createSchedule(temporal, entry);
     for (const p of plans) {
       const handle = await temporal.workflow.start(p.type, {
         taskQueue: TASK_QUEUE,
@@ -164,6 +178,7 @@ export async function openStore(address) {
         const described = await handle.describe();
         if (described.status.name !== p.expect) return undefined;
         if (p.pendingRetries && !((described.raw.pendingActivities?.[0]?.attempt ?? 0) >= 2)) return undefined;
+        if (p.paid && paymentsFor(namespace, p.id).charges < 1) return undefined;
         return described;
       });
       runs.push({ id: p.id, runId: final.runId, status: STATUS[p.expect], type: p.type, runs: p.runs, children: p.children ?? [] });
@@ -199,19 +214,81 @@ export async function openStore(address) {
     }
     const counts = {};
     for (const info of listed) counts[STATUS[info.status.name]] = (counts[STATUS[info.status.name]] ?? 0) + 1;
-    return { namespace, workflows: runs, total: listed.length, counts };
+    return { namespace, workflows: runs, total: listed.length, counts, schedules: schedules.map((entry) => entry.id) };
   }
 
-  /** What Temporal itself holds for a workflow's latest run: the check behind a check made on screen. */
+  /**
+   * A schedule that starts the nightly report once a day, at an hour twelve
+   * hours from now, so it never fires during a scenario and the only runs are
+   * the ones a person starts. Ready once the schedules list, which the Web UI
+   * reads from visibility, shows it.
+   */
+  async function createSchedule(temporal, entry) {
+    const id = String(entry.id ?? "");
+    if (!/^[a-z][a-z0-9-]{0,40}$/.test(id)) throw new Error(`not a schedule ID: ${id}`);
+    const hour = (new Date().getUTCHours() + 12) % 24;
+    await temporal.schedule.create({
+      scheduleId: id,
+      spec: { cronExpressions: [`0 ${hour} * * *`] },
+      action: {
+        type: "startWorkflow",
+        workflowType: "nightlyReport",
+        args: [{ day: 1, daysLeft: 0 }],
+        taskQueue: TASK_QUEUE,
+        workflowId: `${id}-run`,
+      },
+    });
+    await until(`schedule ${id} was never listed`, async () => {
+      for await (const listed of temporal.schedule.list()) if (listed.scheduleId === id) return true;
+      return undefined;
+    });
+  }
+
+  /** What Temporal holds for a schedule: paused or not, its note, and the runs it started, newest first. */
+  async function describeSchedule(namespace, scheduleId) {
+    const temporal = client(namespace);
+    const described = await temporal.schedule.getHandle(scheduleId).describe();
+    const runs = [];
+    for (const action of [...(described.info.recentActions ?? [])].reverse()) {
+      const started = action.action;
+      const run = await temporal.workflow.getHandle(started.workflow.workflowId, started.workflow.firstExecutionRunId).describe();
+      runs.push({ workflowId: started.workflow.workflowId, status: STATUS[run.status.name] ?? run.status.name });
+    }
+    return {
+      scheduleId,
+      paused: described.state.paused,
+      note: described.state.note ?? "",
+      actions: described.info.numActionsTaken,
+      runs,
+    };
+  }
+
+  /**
+   * What Temporal itself holds for a workflow's latest run, the check behind a
+   * check made on screen, plus what the payment processor took for it.
+   * `resetPoints` are the run's completed workflow tasks, each with the last
+   * activity completed before it: what a person reads in the history to pick
+   * where a reset should rewind to.
+   */
   async function describe(namespace, workflowId) {
     const handle = client(namespace).workflow.getHandle(workflowId);
     const described = await handle.describe();
+    const history = await handle.fetchHistory();
     let reason = "";
-    if (described.status.name === "TERMINATED") {
-      const history = await handle.fetchHistory();
-      for (const event of history.events ?? []) {
-        const attrs = event.workflowExecutionTerminatedEventAttributes;
-        if (attrs) reason = attrs.reason ?? "";
+    let lastCompleted = "";
+    const updates = [];
+    const scheduled = new Map();
+    const resetPoints = [];
+    for (const event of history.events ?? []) {
+      const id = String(event.eventId);
+      if (event.workflowExecutionTerminatedEventAttributes) reason = event.workflowExecutionTerminatedEventAttributes.reason ?? "";
+      if (event.activityTaskScheduledEventAttributes) scheduled.set(id, event.activityTaskScheduledEventAttributes.activityType?.name ?? "");
+      if (event.activityTaskCompletedEventAttributes) {
+        lastCompleted = scheduled.get(String(event.activityTaskCompletedEventAttributes.scheduledEventId)) ?? "";
+      }
+      if (event.workflowTaskCompletedEventAttributes) resetPoints.push({ eventId: id, after: lastCompleted });
+      if (event.workflowExecutionUpdateAcceptedEventAttributes) {
+        updates.push(event.workflowExecutionUpdateAcceptedEventAttributes.acceptedRequest?.input?.name ?? "");
       }
     }
     return {
@@ -219,6 +296,10 @@ export async function openStore(address) {
       runId: described.runId,
       status: STATUS[described.status.name] ?? described.status.name,
       reason,
+      payments: paymentsFor(namespace, workflowId),
+      resetPoints,
+      // The Updates the history records as accepted, by name; a refused one is never recorded.
+      updates,
       pendingActivities: (described.raw.pendingActivities ?? []).map((a) => ({
         type: a.activityType?.name ?? "",
         attempt: a.attempt ?? 0,
@@ -235,5 +316,12 @@ export async function openStore(address) {
     await connection.close();
   }
 
-  return { serverVersion, createNamespace, seed, describe, close };
+  /** Ships the shipping-label fix to `namespace`'s worker: later label attempts there succeed. */
+  function deployFix(namespace) {
+    if (!workers.has(namespace)) throw new Error(`no fixture namespace ${namespace}`);
+    deployLabelFix(namespace);
+    return { namespace, deployed: true };
+  }
+
+  return { serverVersion, createNamespace, seed, describe, describeSchedule, deployFix, close };
 }

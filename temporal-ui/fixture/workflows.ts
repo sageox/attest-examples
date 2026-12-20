@@ -6,16 +6,27 @@
 // that is declined" and get one, every time.
 import {
   ApplicationFailure,
+  CancellationScope,
   condition,
   continueAsNew,
   defineSignal,
+  defineUpdate,
   executeChild,
+  isCancellation,
   proxyActivities,
   setHandler,
   sleep,
 } from "@temporalio/workflow";
 
-export type OrderOutcome = "ships" | "declined" | "awaits-approval" | "gateway-down" | "never-finishes" | "bug-in-code";
+export type OrderOutcome =
+  | "ships"
+  | "declined"
+  | "awaits-approval"
+  | "awaits-pickup"
+  | "gateway-down"
+  | "label-rejected"
+  | "never-finishes"
+  | "bug-in-code";
 
 export interface OrderInput {
   orderId: string;
@@ -25,19 +36,54 @@ export interface OrderInput {
 interface Activities {
   reserveInventory(orderId: string): Promise<string>;
   chargeCard(orderId: string, gatewayDown: boolean): Promise<string>;
-  shipOrder(orderId: string): Promise<string>;
+  refundCard(orderId: string): Promise<string>;
+  shipOrder(orderId: string, labelBug: boolean): Promise<string>;
 }
 
 // A second between attempts and at most five keeps a stuck order's retries
 // visible within a few seconds without flooding the dev server.
-const { reserveInventory, chargeCard, shipOrder } = proxyActivities<Activities>({
+const { reserveInventory, chargeCard, refundCard, shipOrder } = proxyActivities<Activities>({
   startToCloseTimeout: "10 seconds",
   retry: { initialInterval: "1 second", backoffCoefficient: 2, maximumInterval: "5 seconds" },
 });
 
 export const approve = defineSignal("approve");
+export const expedite = defineUpdate<string>("expedite");
 
 export async function processOrder(input: OrderInput): Promise<string> {
+  let charged = false;
+  let express = false;
+  // An Update answers the caller, unlike a signal, and its validator can
+  // refuse one before Temporal records anything: a refused Update leaves no
+  // event in the history.
+  setHandler(
+    expedite,
+    () => {
+      express = true;
+      return `${input.orderId} ships express`;
+    },
+    {
+      validator: () => {
+        if (charged) throw new Error(`Too late to change shipping: ${input.orderId} is already paid and packed`);
+      },
+    },
+  );
+  try {
+    return await fulfil(input, () => {
+      charged = true;
+    }).then((shipped) => (express ? `${shipped} by express` : shipped));
+  } catch (error) {
+    // A cancellation is a request the order honors: it gives back what it
+    // took, then stops. A terminate never reaches this code, which is the
+    // whole difference between the Web UI's two buttons.
+    if (charged && isCancellation(error)) {
+      await CancellationScope.nonCancellable(() => refundCard(input.orderId));
+    }
+    throw error;
+  }
+}
+
+async function fulfil(input: OrderInput, paid: () => void): Promise<string> {
   await reserveInventory(input.orderId);
   if (input.outcome === "bug-in-code") {
     // Not an ApplicationFailure: the TypeScript SDK fails the workflow *task*
@@ -61,7 +107,13 @@ export async function processOrder(input: OrderInput): Promise<string> {
     await condition(() => approved);
   }
   await chargeCard(input.orderId, input.outcome === "gateway-down");
-  return shipOrder(input.orderId);
+  paid();
+  if (input.outcome === "awaits-pickup") {
+    // Paid and packed, waiting for the carrier: only a cancel or a terminate
+    // interrupts it.
+    await sleep("30 days");
+  }
+  return shipOrder(input.orderId, input.outcome === "label-rejected");
 }
 
 export interface ReportInput {

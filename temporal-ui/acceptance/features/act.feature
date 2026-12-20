@@ -1,10 +1,12 @@
-# UI: the workflow page's actions (Terminate, Send a Signal), the list's
+# UI: the workflow page's actions (Terminate, Request Cancellation, Reset,
+# Send a Signal, Send an Update), the list's
 # batch actions, and the Start Workflow form. Every scenario checks the
 # result on screen and asks Temporal itself.
 Feature: Acting on workflows from the Web UI
   The Web UI is where Riley acts, not only looks: stop a runaway order and
-  say why, approve one that waits, clear out many at once, or start one by
-  hand. Each action must do what it says, to exactly what it says.
+  say why, cancel one so the customer is refunded, rewind a failed one once
+  the fix ships, change or approve one that waits, clear out many at once,
+  or start one by hand. Each action must do what it says, to exactly what it says.
 
   @terminate
   Scenario: Riley terminates a runaway order and records why
@@ -14,6 +16,50 @@ Feature: Acting on workflows from the Web UI
     Then Riley sees the workflow "order-1004" as terminated
     And Riley sees the reason "Gateway outage: refunding by hand" in its history
     And Temporal records "order-1004" as terminated
+
+  # Cancel and Terminate both stop a workflow, but only a cancellation is
+  # heard by it: the order refunds the card it charged, then stops.
+  @cancel
+  Scenario: Riley cancels a paid order, and the customer gets their money back
+    Given Riley's store has a paid order "order-1301" waiting for the carrier
+    When Riley opens the workflow "order-1301"
+    And Riley requests cancellation of it
+    Then Riley sees the workflow "order-1301" as canceled
+    And Temporal records "order-1301" as canceled
+    And Riley's customer gets their money back for "order-1301"
+
+  # The point Riley picks is the point of the scenario: a reset to before the
+  # payment would run the charge again. Reset points changed in 2.61
+  # (ui#4295, temporal#12568).
+  @reset
+  Scenario: Riley rewinds a failed order once the fix ships, and the customer is charged only once
+    Given Riley's store has an order "order-1401" that failed when the carrier rejected its label
+    And the team has deployed a fix for shipping labels
+    When Riley opens the workflow "order-1401"
+    And Riley resets it to just after its payment, giving the reason "Label fix deployed"
+    And Riley follows the page's link to the run the reset started
+    Then Riley sees the workflow "order-1401" as completed
+    And Temporal records "order-1401" as completed
+    And Riley's customer is charged once for "order-1401", not twice
+
+  # An Update answers the person who sent it, unlike a signal. The order's
+  # validator refuses before Temporal records anything, so a refused Update
+  # leaves no mark on the history.
+  @update
+  Scenario: Riley moves an order still waiting for approval to express shipping
+    Given Riley's store has a paid order "order-1301" waiting for the carrier
+    When Riley opens the workflow "order-1003"
+    And Riley sends it the Update "expedite"
+    Then Riley sees the order accept the Update
+    And Temporal records the Update "expedite" on "order-1003"
+
+  @update
+  Scenario: Riley tries to expedite an order already paid and packed, and is told why not
+    Given Riley's store has a paid order "order-1301" waiting for the carrier
+    When Riley opens the workflow "order-1301"
+    And Riley sends it the Update "expedite"
+    Then Riley is told why the order refused: "Too late to change shipping: order-1301 is already paid and packed"
+    And Temporal records no Update on "order-1301"
 
   @signal
   Scenario: Riley approves an order waiting for a manager, with a signal

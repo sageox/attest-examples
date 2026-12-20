@@ -84,13 +84,26 @@ export const verbs = {
   async recorded(ctx: VerbContext, body: { id: string; status?: string }) {
     const deadline = Date.now() + STATUS_PATIENCE_MS;
     for (;;) {
-      const record = await control<{ status: string; reason: string; runId: string }>(ctx, "GET", "/__attest/workflow", null, {
+      const record = await control<{
+        status: string;
+        reason: string;
+        runId: string;
+        payments: { charges: number; refunds: number };
+        updates: string[];
+      }>(ctx, "GET", "/__attest/workflow", null, {
         namespace: namespace(ctx),
         id: body.id,
       });
       const status = record.status.toLowerCase();
       if (!body.status || status === body.status || Date.now() >= deadline) {
-        return { status, reason: record.reason, runId: record.runId };
+        return {
+          status,
+          reason: record.reason,
+          runId: record.runId,
+          charges: String(record.payments.charges),
+          refunds: String(record.payments.refunds),
+          updates: record.updates.join(", "),
+        };
       }
       await sleep(1_000);
     }
