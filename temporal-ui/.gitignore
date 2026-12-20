@@ -1,0 +1,5 @@
+# Dependencies, run evidence, compiled plans and the fixture's state are generated, never committed.
+node_modules/
+.attest/
+acceptance/compiled/
+.temporal/

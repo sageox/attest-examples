@@ -1,0 +1,111 @@
+import type { JsonObject, VerbContext } from "@sageox/attest";
+
+import { control, namespace, origin, goto, waitFor } from "./ui.js";
+
+// The fixture Givens. Every scenario starts in a new namespace of its own
+// (fixture/gate.mjs), holding only the workflows it names, run for real by the
+// store's worker. Scenarios never share data, so they can run side by side.
+
+/** One entry the fixture's seeder understands (fixture/store.mjs). */
+interface Seed extends JsonObject {
+  kind: "order" | "report" | "batch";
+  id: string;
+}
+
+/**
+ * "A day of orders": one workflow in every state the Web UI shows, plus a
+ * report that continued as new twice and a batch with two child orders.
+ * Thirteen runs in all; README.md has the table.
+ */
+const DAY_OF_ORDERS: Seed[] = [
+  { kind: "order", id: "order-1001", outcome: "ships" },
+  { kind: "order", id: "order-1002", outcome: "declined" },
+  { kind: "order", id: "order-1003", outcome: "awaits-approval" },
+  { kind: "order", id: "order-1004", outcome: "gateway-down" },
+  { kind: "order", id: "order-1005", outcome: "times-out" },
+  { kind: "order", id: "order-1006", outcome: "awaits-approval", then: "cancel" },
+  { kind: "order", id: "order-1007", outcome: "awaits-approval", then: "terminate", reason: "Duplicate of order-1001" },
+  { kind: "report", id: "report-nightly", days: 2 },
+  { kind: "batch", id: "batch-77", orders: ["order-2001", "order-2002"] },
+];
+
+/**
+ * "A quiet day": one order shipped and one healthy order waiting for its
+ * approval. The company a problem order keeps, so a view that claims to find
+ * the problem has something healthy, and still running, to leave out.
+ */
+const QUIET_DAY: Seed[] = [
+  { kind: "order", id: "order-1001", outcome: "ships" },
+  { kind: "order", id: "order-1003", outcome: "awaits-approval" },
+];
+
+/** Named datasets a step can ask for. */
+const DATASETS: Record<string, Seed[]> = {
+  "a day of orders": DAY_OF_ORDERS,
+  "a quiet day": QUIET_DAY,
+};
+
+interface Seeded extends JsonObject {
+  namespace: string;
+  total: number;
+  counts: Record<string, number>;
+}
+
+export const verbs = {
+  /**
+   * A fresh namespace holding `dataset`, plus the single order `order` with
+   * `outcome` when given. Returns once Temporal lists every run in its final
+   * state.
+   */
+  async prepare(ctx: VerbContext, body: { dataset?: string; order?: string; outcome?: string }) {
+    const health = await control<{ temporal: string; ui: string }>(ctx, "GET", "/__attest/health");
+    const workflows: Seed[] = [];
+    if (body.dataset) {
+      const named = DATASETS[body.dataset];
+      if (!named) throw new Error(`no dataset "${body.dataset}"; known: ${Object.keys(DATASETS).join(", ")}`);
+      workflows.push(...named);
+    }
+    if (body.order && body.outcome) workflows.push({ kind: "order", id: body.order, outcome: body.outcome });
+    if (workflows.length === 0) throw new Error("prepare needs a dataset, an order and its outcome, or both");
+    const { namespace: created } = await control<{ namespace: string }>(ctx, "POST", "/__attest/namespace", {
+      label: "store",
+    });
+    ctx.state.set("namespace", created);
+    const seeded = await control<Seeded>(ctx, "POST", "/__attest/seed", { namespace: created, workflows });
+    return {
+      namespace: created,
+      total: String(seeded.total),
+      server: health.temporal,
+      ui: health.ui,
+    };
+  },
+
+  /**
+   * Opens the namespace's workflows list, as a bookmark would, and waits until
+   * it shows its rows. Reloads once if it does not: on a browser's first visit,
+   * Chromium in the session VM sometimes gets ERR_CONNECTION_REFUSED for one to
+   * three of the dozen script chunks it fetches at once, and the page stays
+   * blank. The refusals are in the runs' network logs and never reproduced from
+   * the host, so they sit in the VM's network path, not in the Web UI. A person
+   * facing a blank page reloads it; this is the Given, not a check.
+   */
+  async openWorkflows(ctx: VerbContext) {
+    const url = `${origin(ctx)}/namespaces/${namespace(ctx)}/workflows`;
+    // Selector only: Attest's `hydrated` probe looks for React props, and
+    // the Web UI is Svelte, which renders its controls with handlers bound.
+    const rows = { selector: '[data-testid="workflows-summary-configurable-table-row"]' };
+    await goto(ctx, url, "Open the workflows list");
+    let opened = await waitFor(ctx, rows, "Wait for the list to show its workflows", 20_000);
+    const reloaded = !opened;
+    if (reloaded) {
+      await goto(ctx, url, "Reload the list, which stayed blank");
+      opened = await waitFor(ctx, rows, "Wait for the reloaded list to show its workflows", 30_000);
+    }
+    return { opened, reloaded, namespace: namespace(ctx) };
+  },
+};
+
+export const verbsMeta = {
+  prepare: { title: "Start from a fresh namespace" },
+  openWorkflows: { title: "Open the workflows list" },
+};
