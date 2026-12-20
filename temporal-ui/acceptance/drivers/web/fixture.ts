@@ -111,7 +111,7 @@ export const verbs = {
 
   /**
    * Opens the namespace's workflows list, as a bookmark would, and waits until
-   * it shows its rows. Reloads once if it does not: on a browser's first visit,
+   * it shows its rows. Reloads up to twice if it does not: on a browser's first visit,
    * Chromium in the session VM sometimes gets ERR_CONNECTION_REFUSED for one to
    * three of the dozen script chunks it fetches at once, and the page stays
    * blank. The refusals are in the runs' network logs and never reproduced from
@@ -125,12 +125,15 @@ export const verbs = {
     const rows = { selector: '[data-testid="workflows-summary-configurable-table-row"]' };
     await goto(ctx, url, "Open the workflows list");
     let opened = await waitFor(ctx, rows, "Wait for the list to show its workflows", 20_000);
-    const reloaded = !opened;
-    if (reloaded) {
+    // Two reloads: across a 25-scenario run, one reload has also lost a chunk
+    // (run_mxvnnm58). Three refused loads in a row would be a real outage.
+    let reloads = 0;
+    while (!opened && reloads < 2) {
+      reloads += 1;
       await goto(ctx, url, "Reload the list, which stayed blank");
       opened = await waitFor(ctx, rows, "Wait for the reloaded list to show its workflows", 30_000);
     }
-    return { opened, reloaded, namespace: namespace(ctx) };
+    return { opened, reloads: String(reloads), namespace: namespace(ctx) };
   },
 };
 
