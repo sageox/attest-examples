@@ -62,7 +62,10 @@ const web = app.registerSurface(webSurface);
 app.registerDrivers({ surface: web, root: new URL("./acceptance/drivers/web/", import.meta.url) });
 
 // Every step is a deterministic browser action or a DOM read: no model calls.
-app.registerExecutor(webExecutor);
+// Desktop, 1440x900: undeclared, the browser opens at Stagehand's 1288x711,
+// where the Web UI (built for wide screens) shows few rows and looks zoomed in.
+// Attest's profiles are a closed set; desktop is its widest.
+app.registerExecutor(webExecutor, { browser: { device: "desktop" } });
 // The fixture's control routes: a namespace per scenario, seeding, what Temporal holds.
 app.registerExecutor(restApiExecutor, { baseUrl: gate });
 // The session image: Attest's own attest-base unless ATTEST_CHECKPOINT names

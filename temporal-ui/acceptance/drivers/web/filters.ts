@@ -15,6 +15,15 @@ const SAVE_DIALOG_NAME = '[data-testid="workflow-save-view-modal-input"]';
 // that view is the list's narrowing.
 const LAST_SAVED_VIEW = '[data-testid="last-viewed-saved-view"]';
 
+/**
+ * The text-field operators a step can pick in a filter chip's editor, by the
+ * label on its toggle, with the clause each writes into the list's address.
+ */
+const OPERATORS: Record<string, (field: string, value: string) => string> = {
+  "Equal to": (field, value) => `\`${field}\`="${value}"`,
+  "Starts with": (field, value) => `\`${field}\` STARTS_WITH "${value}"`,
+};
+
 /** The fields a step can filter on, by their entry in the Add Filter menu. */
 const FIELDS: Record<string, string> = {
   WorkflowId: "WorkflowId Keyword",
@@ -97,12 +106,16 @@ function address(ctx: VerbContext): Promise<{ href: string }> {
 
 export const verbs = {
   /**
-   * Narrows the list to workflows whose `field` equals `value`, through Add
-   * Filter as a person does: pick the field, type the value, Apply.
+   * Narrows the list to workflows whose `field` matches `value`, through Add
+   * Filter as a person does: pick the field, pick the operator when it is not
+   * the default "Equal to", type the value, Apply.
    */
-  async addFilter(ctx: VerbContext, body: { field: string; value: string }) {
+  async addFilter(ctx: VerbContext, body: { field: string; value: string; operator?: string }) {
     const entry = FIELDS[body.field];
     if (!entry) throw new Error(`no filter for "${body.field}"; known: ${Object.keys(FIELDS).join(", ")}`);
+    const operator = body.operator ?? "Equal to";
+    const clauseFor = OPERATORS[operator];
+    if (!clauseFor) throw new Error(`no operator "${operator}"; known: ${Object.keys(OPERATORS).join(", ")}`);
     await click(ctx, '[data-testid="add-filter-button"]', "Click Add Filter");
     const item = await byText(ctx, '#workflow-search-attribute-menu [role="menuitem"]', entry, `the ${body.field} field`);
     await click(ctx, item, `Pick ${body.field}`);
@@ -110,6 +123,11 @@ export const verbs = {
     // test id carries its position among the filters already set.
     const input = `[data-testid^="dropdown-filter-chip-${body.field}-"][data-testid$="-text"]`;
     await ready(ctx, input, `Wait for the ${body.field} value box`);
+    if (operator !== "Equal to") {
+      // The editor's operators are toggle buttons; "Equal to" starts pressed.
+      const toggle = await byText(ctx, "button[aria-pressed]", operator, `the ${operator} operator`);
+      await click(ctx, toggle, `Pick ${operator}`);
+    }
     await fill(ctx, input, body.value, `Type ${body.value}`);
     // Enter does nothing inside a chip editor; Apply is the only way to apply.
     await click(ctx, '[data-testid="apply-filter-button"]', "Click Apply");
@@ -120,7 +138,7 @@ export const verbs = {
       "Wait for the address to take the filter",
     );
     const at = await here(ctx);
-    const clause = `\`${body.field}\`="${body.value}"`;
+    const clause = clauseFor(body.field, body.value);
     return { filtered: moved.satisfied && at.query.includes(clause), query: at.query };
   },
 

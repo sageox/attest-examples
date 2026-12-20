@@ -39,10 +39,22 @@ const QUIET_DAY: Seed[] = [
   { kind: "order", id: "order-1003", outcome: "awaits-approval" },
 ];
 
+/**
+ * "A backlog of approvals": three healthy orders waiting for a manager, two
+ * from one import run (the `order-11` prefix) and one from another. A batch
+ * narrowed to the prefix has two workflows to act on and one to leave alone.
+ */
+const BACKLOG: Seed[] = [
+  { kind: "order", id: "order-1101", outcome: "awaits-approval" },
+  { kind: "order", id: "order-1102", outcome: "awaits-approval" },
+  { kind: "order", id: "order-1201", outcome: "awaits-approval" },
+];
+
 /** Named datasets a step can ask for. */
 const DATASETS: Record<string, Seed[]> = {
   "a day of orders": DAY_OF_ORDERS,
   "a quiet day": QUIET_DAY,
+  "a backlog of approvals": BACKLOG,
 };
 
 interface Seeded extends JsonObject {

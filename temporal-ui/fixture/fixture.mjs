@@ -63,17 +63,22 @@ function versions() {
   return { ui, temporal };
 }
 
-/** docker compose for this fixture's project, with the versions and ports it was asked for. */
-function compose(args, wanted, options = {}) {
+/**
+ * docker compose for this fixture's project, with the versions and ports it
+ * was asked for. Teardown passes the recorded ports: the project name comes
+ * from the gate port, and `down` may run without the TEMPORAL_UI_PORT that
+ * `up` was given.
+ */
+function compose(args, wanted, ports = PORTS) {
   const env = {
     ...process.env,
-    COMPOSE_PROJECT_NAME: `attest-temporal-ui-${PORTS.gate}`,
+    COMPOSE_PROJECT_NAME: `attest-temporal-ui-${ports.gate}`,
     TEMPORAL_UI_VERSION: wanted.ui,
     TEMPORAL_VERSION: wanted.temporal,
-    TEMPORAL_UI_HOST_PORT: String(PORTS.ui),
-    TEMPORAL_GRPC_PORT: String(PORTS.temporal),
+    TEMPORAL_UI_HOST_PORT: String(ports.ui),
+    TEMPORAL_GRPC_PORT: String(ports.temporal),
   };
-  return spawnSync("docker", ["compose", "-f", COMPOSE, ...args], { env, stdio: ["ignore", "inherit", "inherit"], ...options });
+  return spawnSync("docker", ["compose", "-f", COMPOSE, ...args], { env, stdio: ["ignore", "inherit", "inherit"] });
 }
 
 function start(name, command, args) {
@@ -152,6 +157,9 @@ async function up() {
     "--temporal", `127.0.0.1:${PORTS.temporal}`,
     "--ui-version", wanted.ui,
   ]);
+  // Recorded before the health wait, so an interrupted or failed start still
+  // leaves `down` the PID it must stop.
+  writeFileSync(RECORD, `${JSON.stringify({ ...pending, pids: { gate } }, null, 2)}\n`);
   const health = await waitFor("the gate did not answer", () => json(`http://127.0.0.1:${PORTS.gate}/__attest/health`), 120_000);
   writeFileSync(
     RECORD,
@@ -176,7 +184,7 @@ async function down() {
     if (alive(pid)) process.kill(pid, "SIGKILL");
     log("stopped the gate");
   }
-  if (compose(["down", "--volumes", "--remove-orphans", "--timeout", "5"], record?.versions ?? versions()).status !== 0)
+  if (compose(["down", "--volumes", "--remove-orphans", "--timeout", "5"], record?.versions ?? versions(), record?.ports ?? PORTS).status !== 0)
     fail("docker compose down failed");
   rmSync(RUN, { recursive: true, force: true });
 }

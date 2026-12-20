@@ -33,16 +33,17 @@ Feature: Acting on workflows from the Web UI
     And Temporal records "order-1004" as terminated
     And Temporal records "order-1001" as completed
 
-  # The running order left out of the narrowing is the point: a terminate that
-  # dropped its filter would take it too (ui#2602).
+  # Two orders in the narrowing, so the batch dialog (not the one-workflow
+  # dialog) does the work. The running order left out of it is the point: a
+  # batch that dropped its filter would take it too (ui#2602).
   @batch
   Scenario: Riley terminates every order the list is narrowed to, and nothing else
-    Given Riley's store has had a day of orders
-    When Riley shows only the running workflows
-    And Riley filters the list to the workflow ID "order-1004"
+    Given Riley's store has a backlog of orders waiting for approval
+    When Riley filters the list to workflow IDs starting with "order-11"
     And Riley terminates every workflow listed, giving the reason "Clearing the stuck queue"
-    Then Temporal records "order-1004" as terminated
-    And Temporal records "order-1003" as running
+    Then Temporal records "order-1101" as terminated
+    And Temporal records "order-1102" as terminated
+    And Temporal records "order-1201" as running
 
   # Attest 0.3.0 cannot type a brace or a quote, nor fill the form's JSON
   # editor, so Riley copies an order that shipped and edits its number in
