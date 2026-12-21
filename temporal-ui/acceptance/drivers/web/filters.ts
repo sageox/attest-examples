@@ -220,7 +220,7 @@ export const verbs = {
   },
 
   /**
-   * Goes back one step in the browser's history. Attest 0.3.0's browser
+   * Goes back one step in the browser's history. Attest 0.5.2's browser
    * actions include no Back, and its key press refuses modifiers (Alt+Left),
    * so this asks the page's history to go back: the same session-history step
    * the toolbar's Back button takes, raising the same popstate the UI handles.

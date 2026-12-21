@@ -95,7 +95,7 @@ Its workflow code throws, so Temporal retries the workflow task and the order st
 - Apple Silicon macOS or ARM64 Linux with `/dev/kvm`, for the microVM.
 - Node.js 22.15 or newer, and Docker with Compose.
 - [Shuru](https://github.com/superhq-ai/shuru) 0.7 or newer, the microVM the browser runs in.
-- The Attest session image, once per machine, after `npm install`: `bash node_modules/@sageox/attest/scripts/attest-base/build.sh --name attest-base-0-3-0`. The runner picks that image when it exists; `ATTEST_CHECKPOINT` overrides it.
+- The Attest session image, once per machine, after `npm install`: `bash node_modules/@sageox/attest/scripts/attest-base/build.sh --name attest-base-0-5-2`. `./example temporal-ui all` picks that image when it exists; `ATTEST_CHECKPOINT` overrides it, and `test` on its own needs `ATTEST_CHECKPOINT=attest-base-0-5-2`, or it runs on the unversioned `attest-base`.
 
 `npm run check` needs only Node.js.
 
