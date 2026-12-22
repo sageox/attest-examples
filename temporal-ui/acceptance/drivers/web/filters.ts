@@ -129,7 +129,7 @@ export const verbs = {
       await click(ctx, toggle, `Pick ${operator}`);
     }
     await fill(ctx, input, body.value, `Type ${body.value}`);
-    // Enter does nothing inside a chip editor; Apply is the only way to apply.
+    // Enter in the value box applies too; the driver clicks Apply because that is what a person sees.
     await click(ctx, '[data-testid="apply-filter-button"]', "Click Apply");
     // The address takes the filter 300 ms after Apply, and the list reloads from it.
     const moved = await waitForPath(
