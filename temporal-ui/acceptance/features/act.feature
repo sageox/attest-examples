@@ -91,7 +91,7 @@ Feature: Acting on workflows from the Web UI
     And Temporal records "order-1102" as terminated
     And Temporal records "order-1201" as running
 
-  # Attest 0.3.0 cannot type a brace or a quote, nor fill the form's JSON
+  # Attest 0.5.2 cannot type a brace or a quote, nor fill the form's JSON
   # editor, so Riley copies an order that shipped and edits its number in
   # place. The JSON in the table is what Riley starts the new order with.
   @start
