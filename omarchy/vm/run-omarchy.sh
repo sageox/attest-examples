@@ -51,8 +51,9 @@ echo "run-omarchy: attest exec $*" >&2
 serve=
 [[ -t 1 && " $* " != *" --serve "* && " $* " != *" --no-serve "* ]] && serve=1
 status=0
+# TMPDIR: Attest keeps each session's captured screens there, so they are swept with the VMs.
 # shellcheck disable=SC2086 # ${serve:+--serve} is one word or none
-"$attest" compile --strict >&2 && "$attest" exec "$@" ${serve:+--serve} | tee "$OMARCHY_VM_ROOT/exec.out" || status=$?
+"$attest" compile --strict >&2 && TMPDIR=$OMARCHY_VM_ROOT "$attest" exec "$@" ${serve:+--serve} | tee "$OMARCHY_VM_ROOT/exec.out" || status=$?
 
 # The id attest printed, not the newest directory under .attest/runs: another
 # test running beside this one writes its run there too.
